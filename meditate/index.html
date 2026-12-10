@@ -285,7 +285,7 @@ const PATS=[
  {id:'478',name:'Relax',sub:'4 · 7 · 8',steps:[['Breathe in',4,1],['Hold',7,1],['Breathe out',8,.6]]}
 ];
 const SND=[{id:'settle',name:'10 s settle-in'},{id:'bells',name:'Start and end bell'},{id:'int',name:'Bell every 5 min'},{id:'mood',name:'Mood check'}];
-const BGS=[['none','Silence'],['rain','Rain'],['ocean','Ocean'],['forest','Forest'],['hum','Low hum']];
+const BGS=[['none','Silence'],['rain','Rain'],['ocean','Ocean'],['forest','Forest'],['brown','Brown noise'],['white','White noise'],['hum','Low hum']];
 const MOODS=['Stressed','Okay','Calm'];
 const IDLE=.8;
 const moodBtns=(k,sel)=>MOODS.map((m,i)=>`<button class="chip" data-${k}="${i+1}" aria-pressed="${sel===i+1}">${m}</button>`).join('');
@@ -339,6 +339,8 @@ function noise(on){const a=ctx();if(!a)return;
   if(st.bg==='ocean'){const s=src(true),m=a.createGain(),l=a.createOscillator(),ld=a.createGain();m.gain.value=.55;ld.gain.value=.5;l.frequency.value=.09;l.connect(ld).connect(m.gain);s.connect(filt('lowpass',650)).connect(m).connect(g);s.start();l.start();nodes.push(l)}
   if(st.bg==='forest'){const s=src(false),v=a.createGain();v.gain.value=.1;s.connect(filt('bandpass',2600,.5)).connect(v).connect(g);s.start();
     timer=setInterval(()=>{if(Math.random()<.45){const c=a.currentTime,o=a.createOscillator(),e=a.createGain(),f0=2200+Math.random()*1400;o.frequency.setValueAtTime(f0,c);o.frequency.exponentialRampToValueAtTime(f0*1.3,c+.12);e.gain.setValueAtTime(0,c);e.gain.linearRampToValueAtTime(.05,c+.02);e.gain.exponentialRampToValueAtTime(.0001,c+.18);o.connect(e).connect(g);o.start(c);o.stop(c+.2)}},900)}
+  if(st.bg==='brown'){const s=src(true);s.connect(filt('lowpass',1400)).connect(g);s.start()}
+  if(st.bg==='white'){const s=src(false),v=a.createGain();v.gain.value=.16;s.connect(filt('lowpass',9000)).connect(v).connect(g);s.start()}
   if(st.bg==='hum'){const lp=filt('lowpass',500);lp.connect(g);[[110,.14],[110.7,.12],[165,.06]].forEach(([f,v])=>{const o=a.createOscillator(),e=a.createGain();o.frequency.value=f;e.gain.value=v;o.connect(e).connect(lp);o.start();nodes.push(o)})}
   nz={g,nodes,timer};
 }

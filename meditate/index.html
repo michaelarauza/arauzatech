@@ -129,11 +129,18 @@ body.focus .mood{display:none}
 .chip{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-weight:500;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .opts[aria-disabled=true]{opacity:.45;pointer-events:none}
+.sndhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.sndhead .label{margin:0}
+.sndctl{display:flex;gap:6px;align-items:center}
+.sndctl select{min-height:40px;padding:0 10px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;font:500 16px Figtree,sans-serif}
+.playbtn{min-height:40px;min-width:84px;padding:0 16px;border-radius:999px;border:0;background:var(--sun);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.playbtn.on{background:var(--ink);color:var(--bg)}
+.sndnote{margin:10px 0 0;font-size:13px;color:var(--mute)}
 </style>
 <section class="card opts hide-in-focus" id="opts" aria-label="Session settings">
   <div><p class="label">Length</p><div class="seg" id="lens"></div></div>
   <div><p class="label">Breath</p><div class="tiles" id="pats"></div></div>
-  <div><p class="label">Sound</p><div class="chips scroll" id="bgs"></div></div>
+  <div><div class="sndhead"><p class="label">Sound</p><div class="sndctl"><select id="sndlen" aria-label="How long to play the sound"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="480">8 hours</option></select><button class="playbtn" id="sndplay">Play</button></div></div><div class="chips scroll" id="bgs"></div><p class="sndnote" id="sndnote" hidden>Keep the app open. On phones, the sound may stop if the screen locks.</p></div>
 </section>
 
 <style>
@@ -273,7 +280,7 @@ body.focus .mood{display:none}
 <script>
 {
 const $=id=>document.getElementById(id);
-const LENS=[1,3,5,10,15,20,30],MAIN_LENS=[5,10,20],MAIN_PATS=['coh','scan','sleep','kids'];
+const LENS=[1,3,5,10,15,20,30,45,60],MAIN_LENS=[5,10,20],MAIN_PATS=['coh','scan','sleep','kids'];
 const PATS=[
  {id:'coh',name:'Coherent',sub:'Even 5 in, 5 out',steps:[['Breathe in',5,1],['Breathe out',5,.6]]},
  {id:'scan',name:'Body scan',sub:'Head to toe',quiet:true,steps:['Relax your forehead','Soften your eyes','Unclench your jaw','Drop your shoulders','Loosen your arms','Rest your hands','Feel your chest rise and fall','Let your belly go soft','Relax your back','Settle your hips','Release your legs','Feel your feet','Feel your whole body at rest'].map((t,i)=>[t,20,i%2?.74:.86])},
@@ -317,7 +324,7 @@ function onOpt(e){
   if(b.dataset.len){st.len=+b.dataset.len;if(!run.on)$('clock').textContent=fmt(st.len*60)}
   else if(b.dataset.pat)st.pat=b.dataset.pat;
   else if(b.dataset.snd){st.snd[b.dataset.snd]=!st.snd[b.dataset.snd];if(b.dataset.snd==='mood'){moodPre=0;stats()}}
-  else if(b.dataset.bg){st.bg=b.dataset.bg;noise(false);clearTimeout(prevT);if(st.bg!=='none'&&!run.on){noise(true);prevT=setTimeout(()=>{if(!run.on)noise(false)},5000)}}
+  else if(b.dataset.bg){st.bg=b.dataset.bg;noise(false);clearTimeout(prevT);if(sp.on){if(st.bg==='none')stopSound();else noise(true)}else if(st.bg!=='none'&&!run.on){noise(true);prevT=setTimeout(()=>{if(!run.on&&!sp.on)noise(false)},5000)}}
   else if(b.dataset.goal){st.goal=+b.dataset.goal;save();stats();return}
   else return;
   save();chips();
@@ -345,6 +352,20 @@ function noise(on){const a=ctx();if(!a)return;
   nz={g,nodes,timer};
 }
 
+/* sound only */
+const sp={on:false,end:0,tick:0};
+function playSound(){
+  if(st.bg==='none'){st.bg='brown';save();chips()}
+  clearTimeout(prevT);ctx();noise(true);
+  sp.on=true;sp.end=Date.now()+(+$('sndlen').value)*60000;
+  $('sndplay').classList.add('on');$('sndnote').hidden=false;$('sndlen').disabled=true;
+  clearInterval(sp.tick);sp.tick=setInterval(spTick,1000);spTick();
+}
+function spTick(){const left=(sp.end-Date.now())/1000;if(left<=0){stopSound();return}$('sndplay').textContent=`Stop · ${left>=3600?Math.floor(left/3600)+'h '+String(Math.floor(left%3600/60)).padStart(2,'0')+'m':fmt(left)}`}
+function stopSound(keep){clearInterval(sp.tick);sp.on=false;if(!keep&&!run.on)noise(false);
+  $('sndplay').classList.remove('on');$('sndplay').textContent='Play';$('sndnote').hidden=true;$('sndlen').disabled=false}
+$('sndplay').addEventListener('click',()=>sp.on?stopSound():playSound());
+
 /* session */
 const run={on:false,paused:false,el:0,last:0,step:-1,stepEnd:0,cyc:0,tick:null,nextBell:300};
 function pat(){return PATS.find(p=>p.id===st.pat)||PATS[0]}
@@ -370,6 +391,7 @@ async function wake(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.requ
 function releaseWake(){try{if(wl)wl.release()}catch(e){}wl=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&run.on&&(!wl||wl.released))wake()});
 function begin(){
+  if(sp.on)stopSound(true);
   $('done').hidden=true;run.fading=false;document.body.classList.toggle('sleepy',!!pat().sleep);wake();document.body.classList.add('focus');window.scrollTo(0,0);document.documentElement.style.setProperty('--dawn','0');
   ctx();clearTimeout(prevT);noise(true);
   Object.assign(run,{on:true,paused:false,el:0,last:performance.now(),cyc:0,nextBell:300,pre:!!st.snd.settle,preLeft:10});

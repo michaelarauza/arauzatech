@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arauza Meditate</title>
+<meta name="description" content="A calm meditation timer and guided breathing app.">
+<meta name="theme-color" content="#f8eae1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a141e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arauza Meditate">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hushed, unhurried, kind; few words, lots of air.
+   IDEA: a dawn sun rising over still water — the breath is the sun swelling and settling.
+   PICTURE: one large layered sun disc with ripple rings, which is also the timer.
+   COLOUR and TYPE: dawn peach field, plum ink, coral sun; at night the same sun over deep plum. Sora + Figtree.
+   LAYOUT: a phone-width app column: app bar, greeting, sun, one Begin button, a session card, a practice card, a drawer. */
+:root{color-scheme:light dark;--bg:light-dark(#f8eae1,#1a141e);--bg-top:light-dark(#fbf3ee,#221a27);--bg2:light-dark(#f0dcd0,#2b2231);--ink:light-dark(#2d2133,#f3e6dd);--mute:light-dark(#7a6473,#b5a1ad);--sun:#ec7355;--sun2:#f6a177;--tint:light-dark(#ec73551a,#ec735526);--line:light-dark(#2d21331c,#f3e6dd1f);--card:light-dark(#fffaf7,#261e2b);--shadow:light-dark(0 1px 2px #2d21330d,0 1px 2px #0004),light-dark(0 12px 32px -16px #7a3a2a33,0 12px 32px -16px #0008)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg-top) 0,var(--bg) 520px) no-repeat,var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,.big{font-family:Sora,system-ui,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.app{max-width:560px;margin:0 auto;padding:0 20px 48px}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--shadow);padding:20px}
+.label{font:600 13px/1.3 Figtree,sans-serif;color:var(--mute);margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+:root{--glow:light-dark(#ffb08acc,#ec735570)}
+.sky,.stars{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 3s}
+.sky{background:radial-gradient(130% 75% at 50% 115%,var(--glow),transparent 70%)}
+.stars{--s:light-dark(transparent,#fff9);background-image:radial-gradient(1.5px 1.5px at 12% 18%,var(--s),transparent),radial-gradient(1px 1px at 28% 42%,var(--s),transparent),radial-gradient(1.5px 1.5px at 46% 12%,var(--s),transparent),radial-gradient(1px 1px at 63% 30%,var(--s),transparent),radial-gradient(2px 2px at 78% 16%,var(--s),transparent),radial-gradient(1px 1px at 88% 44%,var(--s),transparent),radial-gradient(1.5px 1.5px at 8% 58%,var(--s),transparent),radial-gradient(1px 1px at 36% 70%,var(--s),transparent),radial-gradient(1.5px 1.5px at 92% 66%,var(--s),transparent),radial-gradient(1px 1px at 55% 52%,var(--s),transparent),radial-gradient(1px 1px at 20% 84%,var(--s),transparent),radial-gradient(1.5px 1.5px at 70% 80%,var(--s),transparent)}
+body.focus .sky{opacity:calc(.2 + var(--dawn,0)*.8)}
+body.focus .stars{opacity:calc(1 - var(--dawn,0))}
+body.focus .hide-in-focus{display:none!important}
+body.focus .stage{min-height:100vh;min-height:100dvh;align-content:center;padding-bottom:40px}
+body.sleepy.focus{background:#120e15}
+body.sleepy.focus .stage{filter:brightness(.6) saturate(.8)}
+body.sleepy.focus .sky{opacity:.12}
+body.sleepy.focus .stars{opacity:.6}
+</style>
+<div class="sky" aria-hidden="true"></div><div class="stars" aria-hidden="true"></div>
+
+<div class="app">
+
+<style>
+.appbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 6px}
+.brand{display:flex;align-items:center;gap:10px;font:600 20px/1 Sora,sans-serif;letter-spacing:-.02em}
+.brand i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffd2b4,var(--sun2) 45%,var(--sun));box-shadow:0 4px 10px -3px #c9493a88}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14px;font-weight:600;white-space:nowrap}
+.pill::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--sun)}
+.hello{padding:18px 0 0}
+.hello h1{font-size:clamp(28px,7vw,34px);font-weight:500;line-height:1.1}
+.hello p{margin:6px 0 0;color:var(--mute)}
+.link{background:none;border:0;padding:0;min-height:44px;color:var(--sun);font-weight:600}
+</style>
+<header class="appbar hide-in-focus">
+  <div class="brand"><i aria-hidden="true"></i>Arauza Meditate</div>
+  <span class="pill" id="pill" hidden></span>
+</header>
+<section class="hello hide-in-focus">
+  <h1 id="greet">Good evening</h1>
+  <p>Take a few quiet minutes for yourself.</p>
+  <button class="link" id="newbtn" hidden>New to meditation? Start here →</button>
+</section>
+
+<style>
+.stage{display:grid;justify-items:center;gap:22px;padding:8px 0 28px}
+.sunbox{position:relative;width:min(84vw,360px);aspect-ratio:1;display:grid;place-items:center}
+.ring{position:absolute;inset:0;border-radius:50%;border:1px solid var(--line)}
+.ring.r2{inset:8%}.ring.r3{inset:16%}
+.running .ring{animation:ripple 6s ease-out infinite}.running .r2{animation-delay:2s}.running .r3{animation-delay:4s}
+@keyframes ripple{0%{transform:scale(.7);opacity:0}30%{opacity:1}100%{transform:scale(1.08);opacity:0}}
+.sun{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle at 36% 30%,#ffd9bf 0%,var(--sun2) 36%,var(--sun) 68%,#c9493a 100%);box-shadow:0 34px 60px -24px #c9493a99,inset -18px -24px 40px #a8333044,inset 10px 12px 30px #fff5;transform:scale(.8);transition:transform 4s cubic-bezier(.45,0,.55,1)}
+.face{position:relative;width:52%;text-align:center;color:#fff9f4;text-shadow:0 1px 10px #8a2c2255;pointer-events:none}
+.phase{font:500 clamp(15px,4vw,18px)/1.25 Sora,sans-serif;min-height:1.25em;opacity:.95}
+.clock{font:300 clamp(40px,12vw,56px)/1 Sora,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:4px}
+.count{font-size:13px;opacity:.85;min-height:1.4em;margin-top:6px}
+.go{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.btn{min-height:56px;width:min(100%,300px);border-radius:999px;border:0;background:var(--ink);color:var(--bg);font:600 17px/1 Figtree,sans-serif;box-shadow:0 10px 24px -12px #2d2133aa;transition:transform .15s}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--mute);box-shadow:none;min-height:44px;font-size:15px}
+.mood{display:grid;justify-items:center;gap:10px;color:var(--mute);font-size:15px}
+.mood .chips{justify-content:center}
+body.focus .mood{display:none}
+</style>
+<main class="stage" id="stage">
+  <div class="sunbox" aria-live="polite">
+    <div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div>
+    <div class="sun" id="sun"></div>
+    <div class="face">
+      <div class="phase" id="phase">Ready</div>
+      <div class="clock" id="clock">10:00</div>
+      <div class="count" id="count"></div>
+    </div>
+  </div>
+  <div class="go">
+    <button class="btn" id="start">Begin</button>
+    <button class="btn ghost" id="reset" hidden>End session</button>
+  </div>
+  <div class="mood" id="moodrow" hidden><span>How do you feel right now?</span><div class="chips" id="mpre"></div></div>
+</main>
+
+<style>
+.opts{display:grid;gap:22px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--bg2)}
+.seg button{min-height:44px;border:0;border-radius:12px;background:transparent;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{position:relative;min-height:68px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:transparent;text-align:left;font-weight:600;line-height:1.2}
+.tile small{display:block;margin-top:4px;font-size:13px;font-weight:400;color:var(--mute)}
+.tile[aria-pressed=true]{border-color:var(--sun);background:var(--tint)}
+.tile[aria-pressed=true]::after{content:'';position:absolute;top:12px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--sun)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-weight:500;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.opts[aria-disabled=true]{opacity:.45;pointer-events:none}
+</style>
+<section class="card opts hide-in-focus" id="opts" aria-label="Session settings">
+  <div><p class="label">Length</p><div class="seg" id="lens"></div></div>
+  <div><p class="label">Breath</p><div class="tiles" id="pats"></div></div>
+  <div><p class="label">Sound</p><div class="chips scroll" id="bgs"></div></div>
+</section>
+
+<style>
+.practice{margin-top:16px}
+.phead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.phead h2{font-size:20px;font-weight:500}
+.phead span{color:var(--mute);font-size:14px}
+.goal{display:flex;gap:18px;align-items:center;margin-bottom:20px}
+.gring{width:88px;height:88px;flex:none;transform:rotate(-90deg)}
+.gtrack{fill:none;stroke:var(--bg2);stroke-width:12}
+#garc{fill:none;stroke:var(--sun);stroke-width:12;stroke-linecap:round;stroke-dasharray:314.16;stroke-dashoffset:314.16;transition:stroke-dashoffset .8s}
+.goal .big{font-size:30px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.1}
+.goal .big small{font-size:16px;color:var(--mute);font-weight:400}
+.goal p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:110px;align-items:end}
+.bar{display:grid;grid-template-rows:1fr auto;gap:6px;height:100%;text-align:center;font-size:12px;color:var(--mute)}
+.bar i{align-self:end;display:block;border-radius:6px;background:var(--sun);min-height:4px}
+.bar.zero i{background:var(--bg2)}
+.bar.today span{color:var(--ink);font-weight:600}
+</style>
+<section class="card practice hide-in-focus">
+  <div class="phead"><h2>Your practice</h2><span id="wtotal"></span></div>
+  <div class="goal">
+    <svg class="gring" viewBox="0 0 120 120" aria-hidden="true"><circle class="gtrack" cx="60" cy="60" r="50"/><circle id="garc" cx="60" cy="60" r="50"/></svg>
+    <div><div class="big" id="gtext">0 <small>/ 10 min</small></div><p id="gsub">today</p><p id="streak"></p></div>
+  </div>
+  <div class="bars" id="bars" aria-label="Minutes each day this week"></div>
+</section>
+
+<style>
+.guide{margin-top:16px;padding:0}
+.guide summary{cursor:pointer;min-height:60px;display:flex;align-items:center;padding:0 20px;font:500 17px/1.2 Sora,sans-serif;list-style:none;border-radius:24px}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary::after{content:'';margin-left:auto;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.guide details[open] summary::after{transform:rotate(-135deg)}
+.gbody{padding:0 20px 20px}
+.gbody .label{margin-top:20px}
+.part{font:500 18px/1.2 Sora,sans-serif;margin:28px 0 0;padding-top:22px;border-top:1px solid var(--line);scroll-margin-top:16px}
+.gbody .tiles{margin-top:0}
+.gsteps{margin:0;padding-left:1.3em;display:grid;gap:8px}
+.gsteps li::marker{color:var(--sun);font-weight:600}
+.glist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+.glist b{display:block;font-weight:600}
+.glist span{color:var(--mute);font-size:14px}
+.cust{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;font-weight:500}
+.cust.on{border-color:var(--ink)}
+.cust input{width:3.4em;font:inherit;font-size:16px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;text-align:center;padding:4px 0}
+.cust input:focus-visible{outline:none;border-bottom:2px solid var(--sun)}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.hist{list-style:none;padding:0;margin:10px 0 0}
+.hist li{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:2px 0;border-top:1px solid var(--line);font-size:15px}
+.hist li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist em{font-style:normal;color:var(--mute)}
+.hist .empty{display:block;color:var(--mute);padding:10px 0}
+.del{min-height:44px;border:0;background:none;color:var(--sun);font-weight:600;padding:0 4px}
+@media(max-width:420px){.glist{grid-template-columns:1fr}.hist li{grid-template-columns:minmax(0,1fr) auto auto}.hist em{display:none}}
+</style>
+<section class="card guide hide-in-focus">
+  <details id="more">
+    <summary>More options</summary>
+    <div class="gbody">
+      <p class="label">More lengths</p>
+      <div class="chips"><span class="chips" id="lens2"></span><label class="cust">Custom <input id="custom" type="number" min="1" max="180" inputmode="numeric" placeholder="25" aria-label="Custom minutes"> min</label></div>
+      <p class="label">More breaths</p>
+      <div class="tiles" id="pats2"></div>
+      <p class="label">Bells and extras</p>
+      <div class="chips" id="snd"></div>
+      <p class="label">Daily goal</p>
+      <div class="seg" id="goals"></div>
+
+      <h2 class="part" id="guideh">New to meditation?</h2>
+      <p class="label">How to do it</p>
+      <ol class="gsteps">
+        <li>Sit comfortably — a chair or the couch is fine. Close your eyes or look down softly.</li>
+        <li>Pick <b>5 min</b> and <b>Coherent</b>, then press Begin.</li>
+        <li>Breathe in while the sun grows, out while it shrinks.</li>
+        <li>Your mind will wander. That's normal. Notice it, then come back to the breath — coming back <i>is</i> the practice.</li>
+        <li>When the bells ring three times, you're done. Try 5 minutes a day for a week, then 10.</li>
+      </ol>
+      <p class="label">Where to put your hands</p>
+      <ol class="gsteps">
+        <li>Rest your <b>right hand</b> in your lap, palm up, just below your belly button.</li>
+        <li>Lay your <b>left hand on top</b>, palm up, knuckles resting on your right fingers.</li>
+        <li>Lift your thumbs so the tips <b>just barely touch</b>, making an oval.</li>
+        <li>Let your hands rest against your lower belly, arms loose, elbows slightly out.</li>
+        <li>Thumbs pressing hard? You're tense. Thumbs drifting apart? You're drowsy or wandering. Gently reset either way. Palms down on your thighs works too.</li>
+      </ol>
+      <p class="label">What the breaths are for</p>
+      <div class="glist">
+        <div><b>Coherent</b><span>Even 5 in, 5 out. The easiest place to start.</span></div>
+        <div><b>Body scan</b><span>Relax one part of your body at a time, head to toe.</span></div>
+        <div><b>Sleep</b><span>Slow breaths, a dim screen; the sound fades away with no bell.</span></div>
+        <div><b>Kids</b><span>Smell the flower, blow out the candle. 1 to 3 minutes.</span></div>
+        <div><b>Empty mind</b><span>Just sit. Let thoughts drift by without following them.</span></div>
+        <div><b>Open sit</b><span>Breathe however feels natural, no counting.</span></div>
+        <div><b>Box</b><span>In, hold, out, hold. Good for calming down when stressed.</span></div>
+        <div><b>Relax</b><span>4 in, hold 7, 8 out. The long exhale helps you wind down.</span></div>
+      </div>
+
+      <h2 class="part">Session history</h2>
+      <p class="note" id="totals"></p>
+      <p class="note" id="moodline"></p>
+      <ul class="hist" id="hist"></ul>
+      <p id="undo" class="note" hidden>Session deleted. <button class="del" id="undoBtn">Undo</button></p>
+      <p class="note">Sessions of a minute or more are counted. History stays on this device only.</p>
+      <p class="note"><a href="privacy.html" style="color:var(--sun);font-weight:600">Privacy policy</a> · Arauza Tech Security LLC</p>
+    </div>
+  </details>
+</section>
+
+</div>
+
+<style>
+.done{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:light-dark(#2d213355,#0009);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.dcard{background:var(--card);color:var(--ink);border-radius:28px;padding:32px 24px 24px;width:min(100%,380px);text-align:center;box-shadow:0 30px 80px -20px #0007;animation:pop .5s ease-out}
+@keyframes pop{from{transform:translateY(16px);opacity:0}}
+.dsun{width:72px;height:72px;margin:0 auto 16px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#ffd9bf 0%,var(--sun2) 40%,var(--sun) 75%);box-shadow:0 14px 30px -10px #c9493a99}
+.dcard h2{font-size:24px;font-weight:500}
+.dcard .big{font-size:56px;font-weight:300;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.dcard .big small{font-size:20px;color:var(--mute)}
+.dcard p{margin:4px 0;color:var(--mute)}
+.dcard .mq{margin-top:18px;color:var(--ink);font-weight:600}
+.mchips{justify-content:center;margin-top:8px}
+.dbtns{display:grid;gap:4px;justify-items:center;margin-top:22px}
+</style>
+<div class="done" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="dcard">
+    <div class="dsun"></div>
+    <h2 id="dtitle">Session complete</h2>
+    <div class="big"><span id="dmin">0</span><small> min</small></div>
+    <p id="dgoal"></p><p id="dstreak"></p>
+    <p class="mq" id="mq">How do you feel now?</p><div class="chips mchips" id="mpost"></div>
+    <div class="dbtns"><button class="btn" id="dclose">Done</button><button class="btn ghost" id="dagain">Sit again</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LENS=[1,3,5,10,15,20,30],MAIN_LENS=[5,10,20],MAIN_PATS=['coh','scan','sleep','kids'];
+const PATS=[
+ {id:'coh',name:'Coherent',sub:'Even 5 in, 5 out',steps:[['Breathe in',5,1],['Breathe out',5,.6]]},
+ {id:'scan',name:'Body scan',sub:'Head to toe',quiet:true,steps:['Relax your forehead','Soften your eyes','Unclench your jaw','Drop your shoulders','Loosen your arms','Rest your hands','Feel your chest rise and fall','Let your belly go soft','Relax your back','Settle your hips','Release your legs','Feel your feet','Feel your whole body at rest'].map((t,i)=>[t,20,i%2?.74:.86])},
+ {id:'sleep',name:'Sleep',sub:'Dims and fades out',quiet:true,sleep:true,steps:[['Breathe in slowly',4,.92],['Let it all go',8,.64]]},
+ {id:'kids',name:'Kids',sub:'Flower and candle',steps:[['Smell the flower',4,1],['Blow out the candle',5,.6]]},
+ {id:'empty',name:'Empty mind',sub:'Let go of thoughts',quiet:true,steps:[["Don't think about anything",7,.88],["Don't think about anything",7,.72]]},
+ {id:'open',name:'Open sit',sub:'No cues',quiet:true,steps:[['Breathe naturally',6,.84],['',6,.74]]},
+ {id:'box',name:'Box',sub:'4 · 4 · 4 · 4',steps:[['Breathe in',4,1],['Hold',4,1],['Breathe out',4,.6],['Hold',4,.6]]},
+ {id:'478',name:'Relax',sub:'4 · 7 · 8',steps:[['Breathe in',4,1],['Hold',7,1],['Breathe out',8,.6]]}
+];
+const SND=[{id:'settle',name:'10 s settle-in'},{id:'bells',name:'Start and end bell'},{id:'int',name:'Bell every 5 min'},{id:'mood',name:'Mood check'}];
+const BGS=[['none','Silence'],['rain','Rain'],['ocean','Ocean'],['forest','Forest'],['hum','Low hum']];
+const MOODS=['Stressed','Okay','Calm'];
+const IDLE=.8;
+const moodBtns=(k,sel)=>MOODS.map((m,i)=>`<button class="chip" data-${k}="${i+1}" aria-pressed="${sel===i+1}">${m}</button>`).join('');
+let moodPre=0,prevT=0;
+let store={};try{store=JSON.parse(localStorage.getItem('still.v1')||'{}')}catch(e){}
+const st={bg:store.bg||(store.snd&&store.snd.noise?'rain':'none'),goal:store.goal||10,len:store.len||10,pat:store.pat||'coh',snd:store.snd||{bells:true,int:false},log:Array.isArray(store.log)?store.log:[]};
+if(st.snd.settle===undefined)st.snd.settle=true;
+const save=()=>{try{localStorage.setItem('still.v1',JSON.stringify({bg:st.bg,goal:st.goal,len:st.len,pat:st.pat,snd:st.snd,log:st.log}))}catch(e){}};
+const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+
+function chips(){
+  const mainL=MAIN_LENS.includes(st.len)?MAIN_LENS:[...MAIN_LENS,st.len].sort((a,b)=>a-b);
+  $('lens').innerHTML=mainL.map(m=>`<button data-len="${m}" aria-pressed="${st.len===m}">${m} min</button>`).join('');
+  $('lens2').innerHTML=LENS.filter(m=>!MAIN_LENS.includes(m)).map(m=>`<button class="chip" data-len="${m}" aria-pressed="${st.len===m}">${m} min</button>`).join('');
+  const pb=p=>`<button class="tile" data-pat="${p.id}" aria-pressed="${st.pat===p.id}">${p.name}<small>${p.sub}</small></button>`;
+  const main=PATS.filter(p=>MAIN_PATS.includes(p.id));
+  if(!MAIN_PATS.includes(st.pat))main[main.length-1]=pat();
+  $('pats').innerHTML=main.map(pb).join('');
+  $('pats2').innerHTML=PATS.filter(p=>!MAIN_PATS.includes(p.id)).map(pb).join('');
+  $('snd').innerHTML=SND.map(s=>`<button class="chip" data-snd="${s.id}" aria-pressed="${!!st.snd[s.id]}">${s.name}</button>`).join('');
+  $('bgs').innerHTML=BGS.map(([id,n])=>`<button class="chip" data-bg="${id}" aria-pressed="${st.bg===id}">${n}</button>`).join('');
+  const custom=!LENS.includes(st.len);$('custom').closest('.cust').classList.toggle('on',custom);
+  if(custom)$('custom').value=st.len;else if(document.activeElement!==$('custom'))$('custom').value='';
+  $('moodrow').hidden=!st.snd.mood;$('mpre').innerHTML=moodBtns('mpre',moodPre);
+}
+function onOpt(e){
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.len){st.len=+b.dataset.len;if(!run.on)$('clock').textContent=fmt(st.len*60)}
+  else if(b.dataset.pat)st.pat=b.dataset.pat;
+  else if(b.dataset.snd){st.snd[b.dataset.snd]=!st.snd[b.dataset.snd];if(b.dataset.snd==='mood'){moodPre=0;stats()}}
+  else if(b.dataset.bg){st.bg=b.dataset.bg;noise(false);clearTimeout(prevT);if(st.bg!=='none'&&!run.on){noise(true);prevT=setTimeout(()=>{if(!run.on)noise(false)},5000)}}
+  else if(b.dataset.goal){st.goal=+b.dataset.goal;save();stats();return}
+  else return;
+  save();chips();
+}
+$('opts').addEventListener('click',onOpt);
+$('more').addEventListener('click',onOpt);
+
+/* audio */
+let ac=null,nz=null;
+const ctx=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac};
+function bell(n=1){const a=ctx();if(!a)return;for(let k=0;k<n;k++){const t0=a.currentTime+k*1.6;[[196,.32],[541,.14],[1058,.06],[392,.08]].forEach(([f,v])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+6);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+6.2)})}}
+function noise(on){const a=ctx();if(!a)return;
+  if(!on||st.bg==='none'){if(nz){const n=nz,t=a.currentTime;nz=null;clearInterval(n.timer);n.g.gain.cancelScheduledValues(t);n.g.gain.setValueAtTime(n.g.gain.value,t);n.g.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>n.nodes.forEach(x=>{try{x.stop()}catch(e){}}),1100)}return}
+  if(nz)return;
+  const t=a.currentTime,g=a.createGain(),nodes=[];let timer=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+2);g.connect(a.destination);
+  const src=brown=>{const len=a.sampleRate*4,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.2}else d[i]=w}const s=a.createBufferSource();s.buffer=b;s.loop=true;nodes.push(s);return s};
+  const filt=(type,f,q)=>{const x=a.createBiquadFilter();x.type=type;x.frequency.value=f;if(q)x.Q.value=q;return x};
+  if(st.bg==='rain'){const s=src(true);s.connect(filt('lowpass',900)).connect(g);s.start()}
+  if(st.bg==='ocean'){const s=src(true),m=a.createGain(),l=a.createOscillator(),ld=a.createGain();m.gain.value=.55;ld.gain.value=.5;l.frequency.value=.09;l.connect(ld).connect(m.gain);s.connect(filt('lowpass',650)).connect(m).connect(g);s.start();l.start();nodes.push(l)}
+  if(st.bg==='forest'){const s=src(false),v=a.createGain();v.gain.value=.1;s.connect(filt('bandpass',2600,.5)).connect(v).connect(g);s.start();
+    timer=setInterval(()=>{if(Math.random()<.45){const c=a.currentTime,o=a.createOscillator(),e=a.createGain(),f0=2200+Math.random()*1400;o.frequency.setValueAtTime(f0,c);o.frequency.exponentialRampToValueAtTime(f0*1.3,c+.12);e.gain.setValueAtTime(0,c);e.gain.linearRampToValueAtTime(.05,c+.02);e.gain.exponentialRampToValueAtTime(.0001,c+.18);o.connect(e).connect(g);o.start(c);o.stop(c+.2)}},900)}
+  if(st.bg==='hum'){const lp=filt('lowpass',500);lp.connect(g);[[110,.14],[110.7,.12],[165,.06]].forEach(([f,v])=>{const o=a.createOscillator(),e=a.createGain();o.frequency.value=f;e.gain.value=v;o.connect(e).connect(lp);o.start();nodes.push(o)})}
+  nz={g,nodes,timer};
+}
+
+/* session */
+const run={on:false,paused:false,el:0,last:0,step:-1,stepEnd:0,cyc:0,tick:null,nextBell:300};
+function pat(){return PATS.find(p=>p.id===st.pat)||PATS[0]}
+const sunTo=(scale,secs)=>{$('sun').style.transitionDuration=secs+'s';$('sun').style.transform=`scale(${scale})`};
+function setStep(i){const s=pat().steps[i];run.step=i;run.stepEnd=run.el+s[1];sunTo(s[2],s[1]);$('phase').textContent=s[0]}
+function loop(){
+  const now=performance.now(),dt=(now-run.last)/1000;run.last=now;
+  if(run.pre){if(!run.paused){run.preLeft-=dt;$('count').textContent=`Starting in ${Math.ceil(Math.max(0,run.preLeft))}`}if(run.preLeft<=0)go();run.tick=requestAnimationFrame(loop);return}
+  if(!run.paused)run.el+=dt;
+  const total=st.len*60,left=total-run.el;
+  document.documentElement.style.setProperty('--dawn',Math.min(1,run.el/total).toFixed(3));
+  if(pat().sleep&&left<60&&!run.fading&&nz&&ac){run.fading=true;const gg=nz.g.gain,t=ac.currentTime;gg.cancelScheduledValues(t);gg.setValueAtTime(gg.value,t);gg.linearRampToValueAtTime(0,t+Math.max(1,left))}
+  $('clock').textContent=fmt(left);
+  if(!run.paused){
+    if(run.el>=run.stepEnd){const n=(run.step+1)%pat().steps.length;if(n===0)run.cyc++;setStep(n);$('count').textContent=pat().quiet?'':`Breath ${run.cyc+1}`}
+    if(st.snd.int&&run.el>=run.nextBell&&left>5){bell(1);run.nextBell+=300}
+  }
+  if(left<=0){finish(true);return}
+  run.tick=requestAnimationFrame(loop);
+}
+let wl=null;
+async function wake(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){wl=null}}
+function releaseWake(){try{if(wl)wl.release()}catch(e){}wl=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&run.on&&(!wl||wl.released))wake()});
+function begin(){
+  $('done').hidden=true;run.fading=false;document.body.classList.toggle('sleepy',!!pat().sleep);wake();document.body.classList.add('focus');window.scrollTo(0,0);document.documentElement.style.setProperty('--dawn','0');
+  ctx();clearTimeout(prevT);noise(true);
+  Object.assign(run,{on:true,paused:false,el:0,last:performance.now(),cyc:0,nextBell:300,pre:!!st.snd.settle,preLeft:10});
+  document.body.classList.add('running');$('opts').setAttribute('aria-disabled','true');$('start').textContent='Pause';$('reset').hidden=false;
+  if(run.pre){$('phase').textContent='Get comfortable';$('count').textContent='Starting in 10';sunTo(.84,3)}else go();
+  loop();
+}
+function go(){run.pre=false;run.el=0;if(st.snd.bells)bell(1);setStep(0);$('count').textContent=pat().quiet?'':'Breath 1'}
+function pause(){run.paused=!run.paused;$('start').textContent=run.paused?'Resume':'Pause';
+  document.body.classList.toggle('running',!run.paused);
+  if(run.paused){$('phase').textContent='Paused';sunTo(IDLE,1.5);noise(false)}
+  else{run.last=performance.now();run.fading=false;noise(true);if(run.pre)$('phase').textContent='Get comfortable';else setStep(run.step)}}
+function finish(done){
+  cancelAnimationFrame(run.tick);const mins=Math.floor(run.el/60);
+  const sl=!!pat().sleep;if(done&&st.snd.bells&&!sl)bell(3);noise(false);document.body.classList.remove('sleepy');
+  if(mins>=1){st.log.push({d:day(new Date()),m:mins,p:st.pat,b:moodPre});save()}moodPre=0;chips();
+  run.on=false;run.paused=false;run.pre=false;document.body.classList.remove('running');$('opts').removeAttribute('aria-disabled');
+  $('start').textContent='Begin';$('reset').hidden=true;sunTo(IDLE,3);
+  $('phase').textContent=done?'Well done':'Ready';$('count').textContent='';
+  $('clock').textContent=fmt(st.len*60);const r=stats();document.body.classList.remove('focus');releaseWake();
+  if(mins>=1&&!(done&&sl)){
+    $('mq').hidden=$('mpost').hidden=!st.snd.mood;$('mpost').innerHTML=moodBtns('mpost',0);
+    $('dtitle').textContent=done?'Session complete':'Session ended';$('dmin').textContent=mins;
+    $('dgoal').textContent=r.tm>=r.g?`Daily goal reached — ${r.tm} of ${r.g} min today`:`${r.tm} of ${r.g} min today · ${r.g-r.tm} to go`;
+    $('dstreak').textContent=r.s?`${r.s}-day streak`:'';$('done').hidden=false;$('dclose').focus()}
+}
+$('start').addEventListener('click',()=>run.on?pause():begin());
+$('reset').addEventListener('click',()=>{if(run.on)finish(false)});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();run.on?pause():begin()}if(e.key==='Escape')$('done').hidden=true});
+
+/* stats */
+function stats(){
+  const by={};st.log.forEach(r=>{by[r.d]=(by[r.d]||0)+r.m});
+  const g=st.goal,t=new Date();let s=0,d=new Date(t);if((by[day(d)]||0)<g)d.setDate(d.getDate()-1);
+  while((by[day(d)]||0)>=g){s++;d.setDate(d.getDate()-1)}
+  const tm=by[day(t)]||0,pr=Math.min(1,tm/g);
+  $('garc').style.strokeDashoffset=(314.16*(1-pr)).toFixed(1);
+  $('gtext').innerHTML=`${tm} <small>/ ${g} min</small>`;
+  $('gsub').textContent=tm>=g?'Goal reached today':'today';
+  $('streak').textContent=s?`${s}-day streak`:'Meet your goal to start a streak';
+  $('pill').hidden=!s;$('pill').textContent=`${s} day${s===1?'':'s'}`;
+  $('goals').innerHTML=[5,10,15,20].map(v=>`<button data-goal="${v}" aria-pressed="${g===v}">${v} min</button>`).join('');
+  const days=[...Array(7)].map((_,i)=>{const x=new Date(t);x.setDate(t.getDate()-6+i);return x});
+  const wk=days.reduce((a,x)=>a+(by[day(x)]||0),0);$('wtotal').textContent=`${wk} min this week`;
+  const max=Math.max(10,...days.map(x=>by[day(x)]||0));
+  $('bars').innerHTML=days.map((x,i)=>{const m=by[day(x)]||0;return `<div class="bar${m?'':' zero'}${i===6?' today':''}" title="${m} min"><i style="height:${Math.max(4,m/max*100)}%"></i><span>${i===6?'Today':x.toLocaleDateString(undefined,{weekday:'narrow'})}</span></div>`}).join('');
+  const h=t.getHours();$('greet').textContent=h<5?'Good night':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  $('newbtn').hidden=st.log.length>0;
+  const total=st.log.reduce((a,r)=>a+r.m,0),n=st.log.length;
+  $('totals').textContent=n?`${total} minutes over ${n} session${n===1?'':'s'}.`:'';
+  $('hist').innerHTML=st.log.map((r,i)=>({r,i})).slice(-30).reverse().map(({r,i})=>`<li><span>${new Date(r.d+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span><b>${+r.m} min</b><em>${(PATS.find(p=>p.id===r.p)||{}).name||''}</em><button class="del" data-del="${i}" aria-label="Delete this session">Delete</button></li>`).join('')||'<li class="empty">No sessions yet. Your first one will show up here.</li>';
+  const rated=st.log.filter(r=>r.b&&r.a),bet=rated.filter(r=>r.a>r.b).length;
+  $('moodline').textContent=rated.length?`You felt calmer after ${bet} of ${rated.length} sessions you rated.`:(st.snd.mood?'Rate how you feel before and after a session to see whether sitting helps.':'');
+  return {tm,g,s};
+}
+$('mpre').addEventListener('click',e=>{const b=e.target.closest('[data-mpre]');if(!b)return;const v=+b.dataset.mpre;moodPre=moodPre===v?0:v;chips()});
+$('mpost').addEventListener('click',e=>{const b=e.target.closest('[data-mpost]');if(!b||!st.log.length)return;const v=+b.dataset.mpost;st.log[st.log.length-1].a=v;save();$('mpost').innerHTML=moodBtns('mpost',v);stats()});
+let undoRec=null;
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;e.stopPropagation();const i=+b.dataset.del;undoRec={i,r:st.log[i]};st.log.splice(i,1);save();stats();$('undo').hidden=false;$('undoBtn').focus()});
+$('undoBtn').addEventListener('click',e=>{e.stopPropagation();if(undoRec){st.log.splice(undoRec.i,0,undoRec.r);undoRec=null;save();stats()}$('undo').hidden=true});
+$('dclose').addEventListener('click',()=>{$('done').hidden=true});
+$('dagain').addEventListener('click',()=>{$('done').hidden=true;begin()});
+$('newbtn').addEventListener('click',()=>{$('more').open=true;$('guideh').scrollIntoView({behavior:'smooth',block:'start'})});
+$('custom').addEventListener('change',e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=180){st.len=v;save();if(!run.on)$('clock').textContent=fmt(v*60)}chips()});
+chips();stats();$('clock').textContent=fmt(st.len*60);
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>

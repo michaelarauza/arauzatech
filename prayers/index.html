@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prayers</title>
+<meta name="theme-color" content="#1e3a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prayers">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%231e3a8a%27/%3E%3Cpath d=%27M44 18h12v22h20v12H56v34H44V52H24V40h20z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
+<meta name="claude:search" content="A guided Catholic Rosary prayer app that walks you bead by bead through the Joyful, Sorrowful, Glorious and Luminous Mysteries. A drawn rosary lights up each bead as you pray, and an optional read-aloud voice leads the first half of each prayer while you answer, like praying in a group. A second tab holds the Saint Michael prayer with read-aloud and a counter; you pick which one to pray. Also called a rosary guide, prayer beads or digital rosary.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, reverent, unhurried — a chapel, not an app store.
+   IDEA: the rosary itself in your hand; the beads are the page's map.
+   PICTURE: a drawn rosary — ring, medal, pendant, crucifix — lighting bead by bead.
+   COLOUR and TYPE: white and lapis (Marian blue), one rose accent for the bead you're on; EB Garamond for prayers, Inter for controls.
+   LAYOUT: beads on top, prayer beneath, a thumb-reach bar for Back / Next. Two columns above 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1030);--ink:light-dark(#141a33,#eef0fa);--lapis:light-dark(#1e3a8a,#9fb4ff);--rose:light-dark(#c0265e,#ff7aa6);--soft:light-dark(#eef2fc,#151d48);--line:light-dark(#d5dcf0,#2a3570);--muted:light-dark(#555e80,#aab2d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.serif{font-family:"EB Garamond",Georgia,serif}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg);padding:0 18px}
+button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px max(5vw,16px) 8px;max-width:1240px;margin:auto}
+.tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:999px}
+.tabs button{border:0;background:none;font-weight:500}
+.tabs button[aria-selected=true]{background:var(--lapis);color:var(--bg)}
+h1{font:500 32px/1.05 "EB Garamond",Georgia,serif;margin:0;color:var(--lapis)}
+</style>
+<header>
+  <h1>Prayers</h1>
+  <div class="tabs" role="tablist" aria-label="Choose a prayer">
+    <button role="tab" id="tR" aria-selected="true">Rosary</button>
+    <button role="tab" id="tM" aria-selected="false">St. Michael</button>
+  </div>
+</header>
+
+<style>
+main{max-width:1240px;margin:auto;padding:0 max(5vw,16px) 120px}
+.sets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.sets button{font-size:15px}
+.sets button[aria-pressed=true]{background:var(--lapis);color:var(--bg);border-color:var(--lapis)}
+.sets small{font-size:13px;opacity:.8;margin-left:4px}
+.grid{display:grid;gap:20px;align-items:start;margin-top:12px}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:48px}}
+.fig{display:flex;justify-content:center}
+.fig svg{width:100%;max-width:420px;height:auto;max-height:44vh;cursor:pointer}
+@media(min-width:860px){.fig svg{max-height:72vh}}
+.bead{transition:fill .3s,r .3s}
+.where{font-size:14px;color:var(--muted);margin:0 0 6px}
+.bar{height:4px;background:var(--soft);border-radius:4px;overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;background:var(--lapis);width:0;transition:width .3s}
+#st{font:500 clamp(26px,4vw,40px)/1.05 "EB Garamond",Georgia,serif;margin:0 0 12px;color:var(--lapis);text-wrap:balance}
+#card{cursor:pointer}
+#lead{font:400 clamp(21px,2.4vw,24px)/1.5 "EB Garamond",Georgia,serif;margin:0 0 12px;max-width:34em}
+#resp{font:italic 400 clamp(21px,2.4vw,24px)/1.5 "EB Garamond",Georgia,serif;margin:0;padding-left:14px;border-left:3px solid var(--rose);max-width:34em}
+#resp b{font:600 12px/1 Inter,sans-serif;font-style:normal;display:block;color:var(--rose);margin-bottom:6px;letter-spacing:.02em}
+#note{color:var(--muted);font-size:15px;margin:14px 0 0}
+.voice{margin-top:26px;padding:16px;background:var(--soft);border-radius:16px}
+.voice p{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed=true]{background:var(--lapis);color:var(--bg);border-color:var(--lapis)}
+.hf{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;min-height:44px}
+.hf input{width:22px;height:22px;accent-color:var(--lapis)}
+#vmsg{font-size:13px;color:var(--rose);margin:8px 0 0}
+.done{text-align:center;padding:40px 0}
+.done h2{font:500 44px/1.05 "EB Garamond",Georgia,serif;color:var(--lapis);margin:0 0 10px}
+</style>
+<main>
+<section id="pR">
+  <div class="sets" id="sets" aria-label="Mysteries"></div>
+  <div class="grid">
+    <div class="fig"><svg id="beads" viewBox="0 0 300 440" role="img" aria-label="Rosary beads showing your place"></svg></div>
+    <div>
+      <div id="pray">
+        <p class="where" id="where"></p>
+        <div class="bar"><i id="bar"></i></div>
+        <div id="card" title="Tap to continue">
+          <h2 id="st"></h2>
+          <p id="lead"></p>
+          <p id="resp"><b>All respond</b><span id="respT"></span></p>
+          <p id="note"></p>
+        </div>
+      </div>
+      <div class="done" id="done" hidden>
+        <h2>Amen.</h2>
+        <p class="serif" style="font-size:21px">Your Rosary is complete. Go in peace.</p>
+        <button id="again">Pray again</button>
+      </div>
+      <div class="voice">
+        <p>Pray aloud with me — I lead the first half, you answer the second.</p>
+        <div class="seg" id="modes">
+          <button data-m="off">Silent</button>
+          <button data-m="together">Pray with me</button>
+          <button data-m="all">Read everything</button>
+        </div>
+        <label class="hf"><input type="checkbox" id="hands"> Hands-free: move on by itself after you respond</label>
+        <p id="vmsg"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pM" hidden>
+  <div style="max-width:40em;margin:20px auto 0">
+    <svg viewBox="0 0 200 220" width="130" aria-hidden="true" style="display:block;margin:0 0 14px">
+      <path d="M100 12 176 40v62c0 52-34 90-76 106C58 192 24 154 24 102V40z" fill="var(--lapis)"/>
+      <path d="M100 12 176 40v62c0 52-34 90-76 106z" fill="#000" opacity=".15"/>
+      <path d="M100 38l7 18v104l-7 22-7-22V56z" fill="var(--bg)"/>
+      <path d="M70 150h60" stroke="var(--bg)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M100 38c-6-10-2-20 0-26 2 6 6 16 0 26z" fill="var(--rose)"/>
+    </svg>
+    <h2 style="font:500 clamp(30px,4vw,44px)/1.05 'EB Garamond',Georgia,serif;color:var(--lapis);margin:0 0 16px;text-wrap:balance">Prayer to Saint Michael the Archangel</h2>
+    <p class="serif" id="mL" style="font-size:clamp(22px,2.6vw,26px);line-height:1.55;margin:0 0 14px"></p>
+    <p id="mR" style="font:italic 400 clamp(22px,2.6vw,26px)/1.55 'EB Garamond',Georgia,serif;margin:0;padding-left:14px;border-left:3px solid var(--rose)"><b style="font:600 12px/1 Inter,sans-serif;font-style:normal;display:block;color:var(--rose);margin-bottom:6px">You respond</b><span id="mRT"></span></p>
+    <div class="seg" id="mModes" style="margin-top:24px">
+      <button data-m="together">Pray with me</button>
+      <button data-m="all">Read it to me</button>
+      <button id="mStop">Stop</button>
+    </div>
+    <div class="voice" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span>Times prayed</span><strong id="mN" style="font:500 34px/1 'EB Garamond',serif;color:var(--lapis);min-width:2ch;text-align:center">0</strong>
+      <button id="mPlus" style="background:var(--lapis);color:var(--bg);border-color:var(--lapis)">+ Amen</button>
+      <button id="mReset">Reset</button>
+    </div>
+    <p style="color:var(--muted);font-size:14px;margin-top:18px">Composed by Pope Leo XIII, 1886.</p>
+  </div>
+</section>
+</main>
+
+<style>
+.ctl{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom))}
+.ctl div{max-width:1240px;margin:auto;display:flex;gap:10px;align-items:center}
+#next{flex:1;max-width:420px;margin-left:auto;background:var(--lapis);color:var(--bg);border-color:var(--lapis);font-weight:600;min-height:52px;font-size:17px}
+#cnt{font-size:14px;color:var(--muted);white-space:nowrap}
+</style>
+<nav class="ctl" id="ctl"><div>
+  <button id="back" aria-label="Previous prayer">‹ Back</button>
+  <span id="cnt"></span>
+  <button id="next">Amen ›</button>
+</div></nav>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const P={
+ sign:{l:"In the name of the Father, and of the Son, and of the Holy Spirit. Amen."},
+ creed:{l:"I believe in God, the Father almighty, Creator of heaven and earth; and in Jesus Christ, His only Son, our Lord, who was conceived by the Holy Spirit, born of the Virgin Mary, suffered under Pontius Pilate, was crucified, died, and was buried. He descended into hell; on the third day He rose again from the dead; He ascended into heaven, and is seated at the right hand of God the Father almighty; from thence He shall come to judge the living and the dead.",r:"I believe in the Holy Spirit, the holy catholic Church, the communion of saints, the forgiveness of sins, the resurrection of the body, and life everlasting. Amen."},
+ of:{l:"Our Father, who art in heaven, hallowed be thy name; thy kingdom come; thy will be done on earth as it is in heaven.",r:"Give us this day our daily bread; and forgive us our trespasses, as we forgive those who trespass against us; and lead us not into temptation, but deliver us from evil. Amen."},
+ hm:{l:"Hail Mary, full of grace, the Lord is with thee. Blessed art thou among women, and blessed is the fruit of thy womb, Jesus.",r:"Holy Mary, Mother of God, pray for us sinners, now and at the hour of our death. Amen."},
+ gb:{l:"Glory be to the Father, and to the Son, and to the Holy Spirit.",r:"As it was in the beginning, is now, and ever shall be, world without end. Amen."},
+ fat:{l:"O my Jesus, forgive us our sins, save us from the fires of hell;",r:"lead all souls to heaven, especially those in most need of thy mercy. Amen."},
+ hhq:{l:"Hail, holy Queen, Mother of mercy, our life, our sweetness and our hope. To thee do we cry, poor banished children of Eve; to thee do we send up our sighs, mourning and weeping in this valley of tears. Turn then, most gracious advocate, thine eyes of mercy toward us; and after this our exile, show unto us the blessed fruit of thy womb, Jesus. O clement, O loving, O sweet Virgin Mary. Pray for us, O holy Mother of God,",r:"that we may be made worthy of the promises of Christ."},
+ mich:{l:"Saint Michael the Archangel, defend us in battle. Be our protection against the wickedness and snares of the devil. May God rebuke him, we humbly pray;",r:"and do thou, O Prince of the heavenly host, by the power of God, cast into hell Satan and all the evil spirits who prowl about the world seeking the ruin of souls. Amen."},
+ close:{l:"Let us pray. O God, whose only-begotten Son, by His life, death, and resurrection, has purchased for us the rewards of eternal life; grant, we beseech thee, that meditating upon these mysteries of the Most Holy Rosary of the Blessed Virgin Mary, we may imitate what they contain and obtain what they promise, through the same Christ our Lord.",r:"Amen."},
+};
+const M={
+ Joyful:[["The Annunciation","Luke 1:26–38","humility"],["The Visitation","Luke 1:39–56","love of neighbor"],["The Nativity","Luke 2:1–20","poverty of spirit"],["The Presentation in the Temple","Luke 2:22–38","obedience"],["The Finding of Jesus in the Temple","Luke 2:41–52","joy in finding Jesus"]],
+ Sorrowful:[["The Agony in the Garden","Matthew 26:36–46","sorrow for sin"],["The Scourging at the Pillar","Mark 15:15","purity"],["The Crowning with Thorns","Matthew 27:27–31","courage"],["The Carrying of the Cross","John 19:17","patience"],["The Crucifixion","Luke 23:33–46","perseverance"]],
+ Glorious:[["The Resurrection","Mark 16:1–8","faith"],["The Ascension","Acts 1:6–11","hope"],["The Descent of the Holy Spirit","Acts 2:1–4","love of God"],["The Assumption of Mary","Revelation 12:1","devotion to Mary"],["The Coronation of Mary","Revelation 12:1","trust in Mary's intercession"]],
+ Luminous:[["The Baptism in the Jordan","Matthew 3:13–17","openness to the Holy Spirit"],["The Wedding at Cana","John 2:1–11","to Jesus through Mary"],["The Proclamation of the Kingdom","Mark 1:14–15","repentance"],["The Transfiguration","Matthew 17:1–8","desire for holiness"],["The Institution of the Eucharist","Matthew 26:26–28","adoration"]]
+};
+const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const BYDAY=["Glorious","Joyful","Sorrowful","Glorious","Luminous","Sorrowful","Joyful"];
+const today=BYDAY[new Date().getDay()];
+const st={set:today,cur:0,mode:"off",hands:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem("rosary.v1"))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem("rosary.v1",JSON.stringify(st))}catch(e){}};
+
+let steps=[];
+const ORD=["First","Second","Third","Fourth","Fifth"];
+function build(){
+  steps=[];const a=(b,t,p,n,w,ann)=>steps.push({b,t,p,n,w,ann});
+  a("cross","Sign of the Cross",P.sign,"Hold the crucifix and bless yourself.","Opening prayers");
+  a("cross","The Apostles' Creed",P.creed,"","Opening prayers");
+  a("pL1","Our Father",P.of,"","Opening prayers");
+  ["faith","hope","charity"].forEach((v,i)=>a("pS"+i,"Hail Mary",P.hm,"For an increase of "+v+".","Opening prayers · "+(i+1)+" of 3"));
+  a("pL2","Glory Be",P.gb,"","Opening prayers");
+  M[st.set].forEach((m,d)=>{
+    const b=d?"r"+d*11:"pL2",w="Decade "+(d+1)+" · "+st.set+" Mysteries";
+    a(b,ORD[d]+" "+st.set+" Mystery",{l:m[0]},"Fruit of the mystery: "+m[2]+" · "+m[1]+". Pause and picture the scene.",w,1);
+    a(b,"Our Father",P.of,"",w);
+    for(let i=0;i<10;i++)a("r"+(1+d*11+i),"Hail Mary",P.hm,"",w+" · "+(i+1)+" of 10");
+    const e=d<4?"r"+(11+d*11):"r0";
+    a(e,"Glory Be",P.gb,"",w);
+    a(e,"O My Jesus",P.fat,"The Fatima Prayer.",w);
+  });
+  a("r0","Hail, Holy Queen",P.hhq,"","Closing prayers");
+  a("r0","Let Us Pray",P.close,"","Closing prayers");
+  a("cross","Sign of the Cross",P.sign,"","Closing prayers");
+  if(st.cur>=steps.length)st.cur=0;
+}
+
+/* beads */
+const cx=150,cy=140,R=112,N=55;
+function drawBeads(){
+  let s='<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="none" stroke="var(--line)" stroke-width="1.5"/>';
+  s+='<line x1="'+cx+'" y1="'+(cy+R)+'" x2="'+cx+'" y2="'+(cy+R+130)+'" stroke="var(--line)" stroke-width="1.5"/>';
+  for(let k=1;k<N;k++){
+    const a=Math.PI/2+k*2*Math.PI/N,big=k%11===0;
+    s+='<circle class="bead" data-b="r'+k+'" cx="'+(cx+R*Math.cos(a)).toFixed(1)+'" cy="'+(cy+R*Math.sin(a)).toFixed(1)+'" r="'+(big?8:5.4)+'"/>';
+  }
+  s+='<path class="bead" data-b="r0" d="M'+cx+' '+(cy+R-13)+'c9 0 13 6 13 13s-6 13-13 17c-7-4-13-10-13-17s4-13 13-13z"/>';
+  const py=cy+R;
+  s+='<circle class="bead" data-b="pL2" cx="'+cx+'" cy="'+(py+32)+'" r="8"/>';
+  [54,72,90].forEach((y,i)=>s+='<circle class="bead" data-b="pS'+i+'" cx="'+cx+'" cy="'+(py+y)+'" r="5.4"/>');
+  s+='<circle class="bead" data-b="pL1" cx="'+cx+'" cy="'+(py+114)+'" r="8"/>';
+  s+='<path class="bead" data-b="cross" d="M'+(cx-4)+' '+(py+128)+'h8v14h13v8h-13v34h-8v-34h-13v-8h13z"/>';
+  $("beads").innerHTML=s;
+}
+
+const first={},last={};
+function idx(){for(const k in first){delete first[k];delete last[k]}steps.forEach((s,i)=>{if(!(s.b in first))first[s.b]=i;last[s.b]=i})}
+
+function renderSets(){
+  $("sets").innerHTML=Object.keys(M).map(k=>'<button data-s="'+k+'" aria-pressed="'+(k===st.set)+'">'+k+(k===today?'<small>· today</small>':'')+'</button>').join("");
+}
+
+function render(talk){
+  const s=steps[st.cur];
+  $("done").hidden=true;$("pray").hidden=false;$("next").disabled=false;
+  $("where").textContent=s.w;
+  $("st").textContent=s.t;
+  $("lead").textContent=s.p.l;
+  $("resp").hidden=!s.p.r;$("respT").textContent=s.p.r||"";
+  $("note").textContent=s.n||"";$("note").hidden=!s.n;
+  $("cnt").textContent=(st.cur+1)+" / "+steps.length;
+  $("bar").style.width=((st.cur+1)/steps.length*100)+"%";
+  $("back").disabled=st.cur===0;
+  $("next").textContent=st.cur===steps.length-1?"Finish ›":"Amen ›";
+  document.querySelectorAll("#beads .bead").forEach(el=>{
+    const b=el.dataset.b,cur=b===s.b,done=last[b]<st.cur&&!cur;
+    el.style.fill=cur?"var(--rose)":done?"var(--lapis)":"var(--bg)";
+    el.style.stroke=cur?"var(--rose)":"var(--lapis)";el.style.strokeWidth=cur?3:1.4;
+  });
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===st.mode));
+  $("hands").checked=st.hands;$("hands").disabled=st.mode==="off";
+  save();
+  if(talk)speak();
+}
+
+let timer;
+function hush(){clearTimeout(timer);try{speechSynthesis.cancel()}catch(e){}}
+function say(txt,end){
+  try{
+    if(!("speechSynthesis" in window))throw 0;
+    const u=new SpeechSynthesisUtterance(txt);u.rate=.9;u.onend=end||null;speechSynthesis.speak(u);$("vmsg").textContent="";
+  }catch(e){$("vmsg").textContent="Read-aloud isn't available in this browser — you can still pray silently."}
+}
+function speak(){
+  hush();if(st.mode==="off")return;
+  const s=steps[st.cur];
+  let t=s.ann?"The "+s.t+". "+s.p.l+".":s.p.l;
+  if(st.mode==="all"&&s.p.r)t+=" "+s.p.r;
+  say(t,()=>{if(!st.hands)return;
+    const wait=st.mode==="together"&&s.p.r?s.p.r.split(" ").length*430+700:s.ann?6000:900;
+    timer=setTimeout(()=>go(1),wait)});
+}
+
+function go(d){
+  if(d>0&&st.cur===steps.length-1){hush();$("pray").hidden=true;$("done").hidden=false;$("next").disabled=true;st.cur=0;save();if(st.mode!=="off")say("Amen.");return}
+  st.cur=Math.max(0,Math.min(steps.length-1,st.cur+d));render(true);
+}
+
+$("next").onclick=()=>go(1);
+$("back").onclick=()=>go(-1);
+$("card").onclick=()=>go(1);
+$("beads").onclick=()=>go(1);
+$("again").onclick=()=>{st.cur=0;render(true)};
+$("sets").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.s!==st.set){st.set=b.dataset.s;st.cur=0;build();idx();renderSets();render(false);hush()}};
+$("modes").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.mode=b.dataset.m;render(true)};
+$("hands").onchange=e=>{st.hands=e.target.checked;save();if(st.hands)speak()};
+document.addEventListener("keydown",e=>{
+  if($("pR").hidden||e.target.tagName==="INPUT")return;
+  if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();go(1)}
+  if(e.key==="ArrowLeft"){e.preventDefault();go(-1)}
+});
+
+const tab=r=>{$("pR").hidden=!r;$("pM").hidden=r;$("ctl").hidden=!r;$("tR").setAttribute("aria-selected",r);$("tM").setAttribute("aria-selected",!r);mStop();try{localStorage.setItem("prayers.tab",r?"R":"M")}catch(e){}};
+$("tR").onclick=()=>tab(true);
+$("tM").onclick=()=>tab(false);
+$("mL").textContent=P.mich.l;$("mRT").textContent=P.mich.r;
+let mn=0;try{mn=+localStorage.getItem("michael.n")||0}catch(e){}
+const mShow=()=>{$("mN").textContent=mn;try{localStorage.setItem("michael.n",mn)}catch(e){}};
+const mDim=w=>{$("mL").style.opacity=w==="r"?.4:1;$("mR").style.opacity=w==="l"?.4:1};
+const mPress=m=>document.querySelectorAll("#mModes [data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
+function mStop(){hush();mDim();mPress()}
+$("mModes").onclick=e=>{const m=e.target.closest("[data-m]")?.dataset.m;if(!m)return;mStop();mPress(m);mDim("l");
+  say(P.mich.l,()=>{mDim("r");if(m==="all")say(P.mich.r,()=>{mn++;mShow();mStop()});else timer=setTimeout(()=>{mn++;mShow();mStop()},P.mich.r.split(" ").length*430+800)})};
+$("mStop").onclick=mStop;
+$("mPlus").onclick=()=>{mn++;mShow()};
+$("mReset").onclick=()=>{mn=0;mShow()};
+mShow();
+build();idx();drawBeads();renderSets();render(false);
+try{if(localStorage.getItem("prayers.tab")==="M")tab(false)}catch(e){}
+}
+</script>
+</body>
+</html>

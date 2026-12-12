@@ -135,12 +135,14 @@ body.focus .mood{display:none}
 .sndctl select{min-height:40px;padding:0 10px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;font:500 16px Figtree,sans-serif}
 .playbtn{min-height:40px;min-width:84px;padding:0 16px;border-radius:999px;border:0;background:var(--sun);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .playbtn.on{background:var(--ink);color:var(--bg)}
+.binlabel{margin-top:16px!important}
+.binlabel span{font-weight:400}
 .sndnote{margin:10px 0 0;font-size:13px;color:var(--mute)}
 </style>
 <section class="card opts hide-in-focus" id="opts" aria-label="Session settings">
   <div><p class="label">Length</p><div class="seg" id="lens"></div></div>
   <div><p class="label">Breath</p><div class="tiles" id="pats"></div></div>
-  <div><div class="sndhead"><p class="label">Sound</p><div class="sndctl"><select id="sndlen" aria-label="How long to play the sound"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="480">8 hours</option></select><button class="playbtn" id="sndplay">Play</button></div></div><div class="chips scroll" id="bgs"></div><p class="sndnote" id="sndnote" hidden>Keep the app open. On phones, the sound may stop if the screen locks.</p></div>
+  <div><div class="sndhead"><p class="label">Sound</p><div class="sndctl"><select id="sndlen" aria-label="How long to play the sound"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="480">8 hours</option></select><button class="playbtn" id="sndplay">Play</button></div></div><div class="chips scroll" id="bgs"></div><p class="label binlabel">Binaural beats <span>· headphones needed</span></p><div class="chips scroll" id="bins"></div><p class="sndnote" id="sndnote" hidden>Keep the app open. On phones, the sound may stop if the screen locks.</p></div>
 </section>
 
 <style>
@@ -238,6 +240,7 @@ body.focus .mood{display:none}
         <div><b>Open sit</b><span>Breathe however feels natural, no counting.</span></div>
         <div><b>Box</b><span>In, hold, out, hold. Good for calming down when stressed.</span></div>
         <div><b>Relax</b><span>4 in, hold 7, 8 out. The long exhale helps you wind down.</span></div>
+        <div><b>Binaural beats</b><span>Each ear hears a slightly different tone. Use headphones. Many people find them relaxing, though research on their effects is mixed.</span></div>
       </div>
 
       <h2 class="part">Session history</h2>
@@ -293,14 +296,15 @@ const PATS=[
 ];
 const SND=[{id:'settle',name:'10 s settle-in'},{id:'bells',name:'Start and end bell'},{id:'int',name:'Bell every 5 min'},{id:'mood',name:'Mood check'}];
 const BGS=[['none','Silence'],['rain','Rain'],['ocean','Ocean'],['forest','Forest'],['pink','Pink noise'],['brown','Brown noise'],['white','White noise'],['hum','Low hum']];
+const BINS=[['off','Off'],['deepSleep','Deep sleep',150,2],['driftOff','Drift off',180,5],['deepMeditation','Meditation',200,6],['calm','Calm',200,10]];
 const MOODS=['Stressed','Okay','Calm'];
 const IDLE=.8;
 const moodBtns=(k,sel)=>MOODS.map((m,i)=>`<button class="chip" data-${k}="${i+1}" aria-pressed="${sel===i+1}">${m}</button>`).join('');
 let moodPre=0,prevT=0;
 let store={};try{store=JSON.parse(localStorage.getItem('still.v1')||'{}')}catch(e){}
-const st={bg:store.bg||(store.snd&&store.snd.noise?'rain':'none'),goal:store.goal||10,len:store.len||10,pat:store.pat||'coh',snd:store.snd||{bells:true,int:false},log:Array.isArray(store.log)?store.log:[]};
+const st={bin:store.bin||'off',bg:store.bg||(store.snd&&store.snd.noise?'rain':'none'),goal:store.goal||10,len:store.len||10,pat:store.pat||'coh',snd:store.snd||{bells:true,int:false},log:Array.isArray(store.log)?store.log:[]};
 if(st.snd.settle===undefined)st.snd.settle=true;
-const save=()=>{try{localStorage.setItem('still.v1',JSON.stringify({bg:st.bg,goal:st.goal,len:st.len,pat:st.pat,snd:st.snd,log:st.log}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('still.v1',JSON.stringify({bin:st.bin,bg:st.bg,goal:st.goal,len:st.len,pat:st.pat,snd:st.snd,log:st.log}))}catch(e){}};
 const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 
@@ -315,6 +319,7 @@ function chips(){
   $('pats2').innerHTML=PATS.filter(p=>!MAIN_PATS.includes(p.id)).map(pb).join('');
   $('snd').innerHTML=SND.map(s=>`<button class="chip" data-snd="${s.id}" aria-pressed="${!!st.snd[s.id]}">${s.name}</button>`).join('');
   $('bgs').innerHTML=BGS.map(([id,n])=>`<button class="chip" data-bg="${id}" aria-pressed="${st.bg===id}">${n}</button>`).join('');
+  $('bins').innerHTML=BINS.map(([id,n])=>`<button class="chip" data-bin="${id}" aria-pressed="${st.bin===id}">${n}</button>`).join('');
   const custom=!LENS.includes(st.len);$('custom').closest('.cust').classList.toggle('on',custom);
   if(custom)$('custom').value=st.len;else if(document.activeElement!==$('custom'))$('custom').value='';
   $('moodrow').hidden=!st.snd.mood;$('mpre').innerHTML=moodBtns('mpre',moodPre);
@@ -324,7 +329,7 @@ function onOpt(e){
   if(b.dataset.len){st.len=+b.dataset.len;if(!run.on)$('clock').textContent=fmt(st.len*60)}
   else if(b.dataset.pat)st.pat=b.dataset.pat;
   else if(b.dataset.snd){st.snd[b.dataset.snd]=!st.snd[b.dataset.snd];if(b.dataset.snd==='mood'){moodPre=0;stats()}}
-  else if(b.dataset.bg){st.bg=b.dataset.bg;noise(false);clearTimeout(prevT);if(sp.on){if(st.bg==='none')stopSound();else noise(true)}else if(st.bg!=='none'&&!run.on){noise(true);prevT=setTimeout(()=>{if(!run.on&&!sp.on)noise(false)},5000)}}
+  else if(b.dataset.bg||b.dataset.bin){if(b.dataset.bg)st.bg=b.dataset.bg;else st.bin=b.dataset.bin;noise(false);clearTimeout(prevT);const any=st.bg!=='none'||st.bin!=='off';if(sp.on){if(!any)stopSound();else noise(true)}else if(any&&!run.on){noise(true);prevT=setTimeout(()=>{if(!run.on&&!sp.on)noise(false)},5000)}}
   else if(b.dataset.goal){st.goal=+b.dataset.goal;save();stats();return}
   else return;
   save();chips();
@@ -336,7 +341,17 @@ $('more').addEventListener('click',onOpt);
 let ac=null,nz=null;
 const ctx=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac};
 function bell(n=1){const a=ctx();if(!a)return;for(let k=0;k<n;k++){const t0=a.currentTime+k*1.6;[[196,.32],[541,.14],[1058,.06],[392,.08]].forEach(([f,v])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+6);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+6.2)})}}
-function noise(on){const a=ctx();if(!a)return;
+let bn=null;
+function binaural(on){const a=ctx();if(!a)return;
+  if(!on||st.bin==='off'){if(bn){const n=bn,t=a.currentTime;bn=null;n.g.gain.cancelScheduledValues(t);n.g.gain.setValueAtTime(n.g.gain.value,t);n.g.gain.linearRampToValueAtTime(0,t+3);n.l.stop(t+3.05);n.r.stop(t+3.05)}return}
+  if(bn)return;
+  const p=BINS.find(x=>x[0]===st.bin);if(!p)return;
+  const t=a.currentTime,l=a.createOscillator(),r=a.createOscillator(),m=a.createChannelMerger(2),g=a.createGain();
+  l.type=r.type='sine';l.frequency.value=p[2];r.frequency.value=p[2]+p[3];l.connect(m,0,0);r.connect(m,0,1);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+5);m.connect(g).connect(a.destination);l.start(t);r.start(t);bn={l,r,g};
+}
+function noise(on){bgNoise(on);binaural(on)}
+function bgNoise(on){const a=ctx();if(!a)return;
   if(!on||st.bg==='none'){if(nz){const n=nz,t=a.currentTime;nz=null;clearInterval(n.timer);n.g.gain.cancelScheduledValues(t);n.g.gain.setValueAtTime(n.g.gain.value,t);n.g.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>n.nodes.forEach(x=>{try{x.stop()}catch(e){}}),1100)}return}
   if(nz)return;
   const t=a.currentTime,g=a.createGain(),nodes=[];let timer=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+2);g.connect(a.destination);
@@ -356,7 +371,7 @@ function noise(on){const a=ctx();if(!a)return;
 /* sound only */
 const sp={on:false,end:0,tick:0};
 function playSound(){
-  if(st.bg==='none'){st.bg='brown';save();chips()}
+  if(st.bg==='none'&&st.bin==='off'){st.bg='brown';save();chips()}
   clearTimeout(prevT);ctx();noise(true);
   sp.on=true;sp.end=Date.now()+(+$('sndlen').value)*60000;
   $('sndplay').classList.add('on');$('sndnote').hidden=false;$('sndlen').disabled=true;
@@ -378,7 +393,7 @@ function loop(){
   if(!run.paused)run.el+=dt;
   const total=st.len*60,left=total-run.el;
   document.documentElement.style.setProperty('--dawn',Math.min(1,run.el/total).toFixed(3));
-  if(pat().sleep&&left<60&&!run.fading&&nz&&ac){run.fading=true;const gg=nz.g.gain,t=ac.currentTime;gg.cancelScheduledValues(t);gg.setValueAtTime(gg.value,t);gg.linearRampToValueAtTime(0,t+Math.max(1,left))}
+  if(pat().sleep&&left<60&&!run.fading&&(nz||bn)&&ac){run.fading=true;const t=ac.currentTime;[nz&&nz.g,bn&&bn.g].filter(Boolean).forEach(gn=>{const gg=gn.gain;gg.cancelScheduledValues(t);gg.setValueAtTime(gg.value,t);gg.linearRampToValueAtTime(0,t+Math.max(1,left))})}
   $('clock').textContent=fmt(left);
   if(!run.paused){
     if(run.el>=run.stepEnd){const n=(run.step+1)%pat().steps.length;if(n===0)run.cyc++;setStep(n);$('count').textContent=pat().quiet?'':`Breath ${run.cyc+1}`}

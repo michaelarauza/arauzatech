@@ -137,12 +137,16 @@ body.focus .mood{display:none}
 .playbtn.on{background:var(--ink);color:var(--bg)}
 .binlabel{margin-top:16px!important}
 .binlabel span{font-weight:400}
+.vols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin-top:16px}
+.vols label{display:grid;gap:2px;font-size:13px;font-weight:600;color:var(--mute)}
+.vols input{width:100%;min-height:36px;accent-color:var(--sun)}
+@media(max-width:360px){.vols{grid-template-columns:1fr}}
 .sndnote{margin:10px 0 0;font-size:13px;color:var(--mute)}
 </style>
 <section class="card opts hide-in-focus" id="opts" aria-label="Session settings">
   <div><p class="label">Length</p><div class="seg" id="lens"></div></div>
   <div><p class="label">Breath</p><div class="tiles" id="pats"></div></div>
-  <div><div class="sndhead"><p class="label">Sound</p><div class="sndctl"><select id="sndlen" aria-label="How long to play the sound"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="480">8 hours</option></select><button class="playbtn" id="sndplay">Play</button></div></div><div class="chips scroll" id="bgs"></div><p class="label binlabel">Binaural beats <span>· headphones needed</span></p><div class="chips scroll" id="bins"></div><p class="sndnote" id="sndnote" hidden>Keep the app open. On phones, the sound may stop if the screen locks.</p></div>
+  <div><div class="sndhead"><p class="label">Sound</p><div class="sndctl"><select id="sndlen" aria-label="How long to play the sound"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="480">8 hours</option></select><button class="playbtn" id="sndplay">Play</button></div></div><div class="chips scroll" id="bgs"></div><p class="label binlabel">Binaural beats <span>· headphones needed</span></p><div class="chips scroll" id="bins"></div><div class="vols"><label>Sound volume<input type="range" id="vbg" min="0" max="100"></label><label>Beats volume<input type="range" id="vbin" min="0" max="100"></label></div><p class="sndnote" id="sndnote" hidden>Keep the app open. On phones, the sound may stop if the screen locks.</p></div>
 </section>
 
 <style>
@@ -302,9 +306,9 @@ const IDLE=.8;
 const moodBtns=(k,sel)=>MOODS.map((m,i)=>`<button class="chip" data-${k}="${i+1}" aria-pressed="${sel===i+1}">${m}</button>`).join('');
 let moodPre=0,prevT=0;
 let store={};try{store=JSON.parse(localStorage.getItem('still.v1')||'{}')}catch(e){}
-const st={bin:store.bin||'off',bg:store.bg||(store.snd&&store.snd.noise?'rain':'none'),goal:store.goal||10,len:store.len||10,pat:store.pat||'coh',snd:store.snd||{bells:true,int:false},log:Array.isArray(store.log)?store.log:[]};
+const st={vol:typeof store.vol==='number'?store.vol:.5,bvol:typeof store.bvol==='number'?store.bvol:.4,bin:store.bin||'off',bg:store.bg||(store.snd&&store.snd.noise?'rain':'none'),goal:store.goal||10,len:store.len||10,pat:store.pat||'coh',snd:store.snd||{bells:true,int:false},log:Array.isArray(store.log)?store.log:[]};
 if(st.snd.settle===undefined)st.snd.settle=true;
-const save=()=>{try{localStorage.setItem('still.v1',JSON.stringify({bin:st.bin,bg:st.bg,goal:st.goal,len:st.len,pat:st.pat,snd:st.snd,log:st.log}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('still.v1',JSON.stringify({vol:st.vol,bvol:st.bvol,bin:st.bin,bg:st.bg,goal:st.goal,len:st.len,pat:st.pat,snd:st.snd,log:st.log}))}catch(e){}};
 const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 
@@ -348,13 +352,13 @@ function binaural(on){const a=ctx();if(!a)return;
   const p=BINS.find(x=>x[0]===st.bin);if(!p)return;
   const t=a.currentTime,l=a.createOscillator(),r=a.createOscillator(),m=a.createChannelMerger(2),g=a.createGain();
   l.type=r.type='sine';l.frequency.value=p[2];r.frequency.value=p[2]+p[3];l.connect(m,0,0);r.connect(m,0,1);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+5);m.connect(g).connect(a.destination);l.start(t);r.start(t);bn={l,r,g};
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3*st.bvol,t+5);m.connect(g).connect(a.destination);l.start(t);r.start(t);bn={l,r,g};
 }
 function noise(on){bgNoise(on);binaural(on)}
 function bgNoise(on){const a=ctx();if(!a)return;
   if(!on||st.bg==='none'){if(nz){const n=nz,t=a.currentTime;nz=null;clearInterval(n.timer);n.g.gain.cancelScheduledValues(t);n.g.gain.setValueAtTime(n.g.gain.value,t);n.g.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>n.nodes.forEach(x=>{try{x.stop()}catch(e){}}),1100)}return}
   if(nz)return;
-  const t=a.currentTime,g=a.createGain(),nodes=[];let timer=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+2);g.connect(a.destination);
+  const t=a.currentTime,g=a.createGain(),nodes=[];let timer=0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.7*st.vol,t+2);g.connect(a.destination);
   const src=brown=>{const len=a.sampleRate*4,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.2}else d[i]=w}const s=a.createBufferSource();s.buffer=b;s.loop=true;nodes.push(s);return s};
   const filt=(type,f,q)=>{const x=a.createBiquadFilter();x.type=type;x.frequency.value=f;if(q)x.Q.value=q;return x};
   if(st.bg==='rain'){const s=src(true);s.connect(filt('lowpass',900)).connect(g);s.start()}
@@ -472,6 +476,10 @@ $('dclose').addEventListener('click',()=>{$('done').hidden=true});
 $('dagain').addEventListener('click',()=>{$('done').hidden=true;begin()});
 $('newbtn').addEventListener('click',()=>{$('more').open=true;$('guideh').scrollIntoView({behavior:'smooth',block:'start'})});
 $('custom').addEventListener('change',e=>{const v=Math.round(+e.target.value);if(v>=1&&v<=180){st.len=v;save();if(!run.on)$('clock').textContent=fmt(v*60)}chips()});
+const setVol=(k,el)=>{st[k]=+el.value/100;save();const n=k==='vol'?nz:bn;if(n&&ac&&!run.fading){const t=ac.currentTime,gg=n.g.gain;gg.cancelScheduledValues(t);gg.setTargetAtTime(k==='vol'?.7*st.vol:.3*st.bvol,t,.1)}};
+$('vbg').value=Math.round(st.vol*100);$('vbin').value=Math.round(st.bvol*100);
+$('vbg').addEventListener('input',e=>setVol('vol',e.target));
+$('vbin').addEventListener('input',e=>setVol('bvol',e.target));
 chips();stats();$('clock').textContent=fmt(st.len*60);
 }
 </script>

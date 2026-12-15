@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Prayers">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%231e3a8a%27/%3E%3Cpath d=%27M44 18h12v22h20v12H56v34H44V52H24V40h20z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<meta name="claude:search" content="A guided Catholic Rosary prayer app that walks you bead by bead through the Joyful, Sorrowful, Glorious and Luminous Mysteries. A drawn rosary lights up each bead as you pray, and an optional read-aloud voice leads the first half of each prayer while you answer, like praying in a group. A second tab holds the Saint Michael prayer with read-aloud and a counter; you pick which one to pray. Also called a rosary guide, prayer beads or digital rosary.">
+<meta name="claude:search" content="A guided Catholic Rosary prayer app that walks you bead by bead through the Joyful, Sorrowful, Glorious and Luminous Mysteries. A drawn rosary lights up each bead as you pray, and an optional read-aloud voice leads the first half of each prayer while you answer, like praying in a group. A second tab holds a list of traditional Catholic prayers to pick from, including Saint Michael, Padre Pio, Saint Anthony, Saint Gabriel, the Guardian Angel prayer, a prayer for children at school and the Memorare, each with read-aloud and a counter. Also called a rosary guide, prayer beads or digital rosary.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +41,7 @@ h1{font:500 32px/1.05 "EB Garamond",Georgia,serif;margin:0;color:var(--lapis)}
   <h1>Prayers</h1>
   <div class="tabs" role="tablist" aria-label="Choose a prayer">
     <button role="tab" id="tR" aria-selected="true">Rosary</button>
-    <button role="tab" id="tM" aria-selected="false">St. Michael</button>
+    <button role="tab" id="tM" aria-selected="false">Prayers</button>
   </div>
 </header>
 
@@ -111,19 +111,28 @@ main{max-width:1240px;margin:auto;padding:0 max(5vw,16px) 120px}
   </div>
 </section>
 
+<style>
+.plist h3{font:600 13px/1 Inter,sans-serif;color:var(--muted);margin:18px 0 8px}
+.plist .sets{margin:0}
+#pT{font:500 clamp(30px,4vw,44px)/1.05 "EB Garamond",Georgia,serif;color:var(--lapis);margin:28px 0 8px;text-wrap:balance}
+#pW{color:var(--muted);font-size:15px;margin:0 0 18px}
+.pp{margin:0 0 22px;transition:opacity .3s}
+.pp .pl{font:400 clamp(21px,2.5vw,25px)/1.55 "EB Garamond",Georgia,serif;margin:0 0 10px}
+.pp .pr{font:italic 400 clamp(21px,2.5vw,25px)/1.55 "EB Garamond",Georgia,serif;margin:0;padding-left:14px;border-left:3px solid var(--rose)}
+.pp .pr b{font:600 12px/1 Inter,sans-serif;font-style:normal;display:block;color:var(--rose);margin-bottom:6px}
+.pp .pn{color:var(--muted);font-size:15px;margin:8px 0 0}
+.pp.dim{opacity:.35}
+#kidsBox{display:block;margin:0 0 20px;font-size:15px}
+#kidsBox input{display:block;width:100%;max-width:26em;margin-top:6px;font:16px Inter,sans-serif;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+</style>
 <section id="pM" hidden>
-  <div style="max-width:40em;margin:20px auto 0">
-    <svg viewBox="0 0 200 220" width="130" aria-hidden="true" style="display:block;margin:0 0 14px">
-      <path d="M100 12 176 40v62c0 52-34 90-76 106C58 192 24 154 24 102V40z" fill="var(--lapis)"/>
-      <path d="M100 12 176 40v62c0 52-34 90-76 106z" fill="#000" opacity=".15"/>
-      <path d="M100 38l7 18v104l-7 22-7-22V56z" fill="var(--bg)"/>
-      <path d="M70 150h60" stroke="var(--bg)" stroke-width="10" stroke-linecap="round"/>
-      <path d="M100 38c-6-10-2-20 0-26 2 6 6 16 0 26z" fill="var(--rose)"/>
-    </svg>
-    <h2 style="font:500 clamp(30px,4vw,44px)/1.05 'EB Garamond',Georgia,serif;color:var(--lapis);margin:0 0 16px;text-wrap:balance">Prayer to Saint Michael the Archangel</h2>
-    <p class="serif" id="mL" style="font-size:clamp(22px,2.6vw,26px);line-height:1.55;margin:0 0 14px"></p>
-    <p id="mR" style="font:italic 400 clamp(22px,2.6vw,26px)/1.55 'EB Garamond',Georgia,serif;margin:0;padding-left:14px;border-left:3px solid var(--rose)"><b style="font:600 12px/1 Inter,sans-serif;font-style:normal;display:block;color:var(--rose);margin-bottom:6px">You respond</b><span id="mRT"></span></p>
-    <div class="seg" id="mModes" style="margin-top:24px">
+  <div style="max-width:44em;margin:4px auto 0">
+    <div class="plist" id="plist"></div>
+    <h2 id="pT"></h2>
+    <p id="pW"></p>
+    <label id="kidsBox" hidden>Your children's names (optional — added into the prayer)<input id="kids" autocomplete="off" placeholder="First names"></label>
+    <div id="pBody"></div>
+    <div class="seg" id="mModes" style="margin-top:8px">
       <button data-m="together">Pray with me</button>
       <button data-m="all">Read it to me</button>
       <button id="mStop">Stop</button>
@@ -133,7 +142,6 @@ main{max-width:1240px;margin:auto;padding:0 max(5vw,16px) 120px}
       <button id="mPlus" style="background:var(--lapis);color:var(--bg);border-color:var(--lapis)">+ Amen</button>
       <button id="mReset">Reset</button>
     </div>
-    <p style="color:var(--muted);font-size:14px;margin-top:18px">Composed by Pope Leo XIII, 1886.</p>
   </div>
 </section>
 </main>
@@ -290,18 +298,78 @@ document.addEventListener("keydown",e=>{
 const tab=r=>{$("pR").hidden=!r;$("pM").hidden=r;$("ctl").hidden=!r;$("tR").setAttribute("aria-selected",r);$("tM").setAttribute("aria-selected",!r);mStop();try{localStorage.setItem("prayers.tab",r?"R":"M")}catch(e){}};
 $("tR").onclick=()=>tab(true);
 $("tM").onclick=()=>tab(false);
-$("mL").textContent=P.mich.l;$("mRT").textContent=P.mich.r;
-let mn=0;try{mn=+localStorage.getItem("michael.n")||0}catch(e){}
-const mShow=()=>{$("mN").textContent=mn;try{localStorage.setItem("michael.n",mn)}catch(e){}};
-const mDim=w=>{$("mL").style.opacity=w==="r"?.4:1;$("mR").style.opacity=w==="l"?.4:1};
+const esc=t=>t.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const HM="Pray one Hail Mary.";
+const PR=[
+ {g:"Saints and angels",k:"michael",n:"St. Michael",t:"Prayer to Saint Michael the Archangel",w:"For protection against evil · Pope Leo XIII, 1886",s:[P.mich]},
+ {g:"Saints and angels",k:"pio",n:"Padre Pio",t:"Sacred Heart Novena of Padre Pio",w:"St. Padre Pio prayed this every day for everyone who asked for his prayers. Say your request where it says (name your request).",s:[
+  {l:"O my Jesus, You have said: “Truly I say to you, ask and you will receive, seek and you will find, knock and it will be opened to you.” Behold, I knock, I seek, and I ask for the grace of (name your request).",r:"Sacred Heart of Jesus, I place all my trust in You.",n:"Pray one Our Father, one Hail Mary and one Glory Be, then the response."},
+  {l:"O my Jesus, You have said: “Truly I say to you, if you ask anything of the Father in My name, He will give it to you.” Behold, in Your name, I ask the Father for the grace of (name your request).",r:"Sacred Heart of Jesus, I place all my trust in You.",n:"Pray one Our Father, one Hail Mary and one Glory Be, then the response."},
+  {l:"O my Jesus, You have said: “Truly I say to you, heaven and earth will pass away, but My words will not pass away.” Encouraged by Your infallible words, I now ask for the grace of (name your request).",r:"Sacred Heart of Jesus, I place all my trust in You.",n:"Pray one Our Father, one Hail Mary and one Glory Be, then the response."},
+  {l:"O Sacred Heart of Jesus, for whom it is impossible not to have compassion on the afflicted, have pity on us miserable sinners and grant us the grace which we ask of You, through the Sorrowful and Immaculate Heart of Mary, Your tender Mother and ours.",r:"St. Joseph, foster father of Jesus, pray for us. Amen.",n:"Pray the Hail, Holy Queen, then the response."}]},
+ {g:"Saints and angels",k:"anthony",n:"St. Anthony",t:"Prayer to Saint Anthony",w:"For a special need — St. Anthony is known as the saint of miracles.",s:[
+  {l:"Blessed be God in His Angels and in His Saints. O holy St. Anthony, gentlest of Saints, your love for God and charity for His creatures made you worthy, when on earth, to possess miraculous powers. Miracles waited on your word, which you were ever ready to speak for those in trouble or anxiety. Encouraged by this thought, I implore you to obtain for me (name your request).",r:"The answer to my prayer may require a miracle; even so, you are the Saint of miracles. O gentle and loving St. Anthony, whose heart was ever full of human sympathy, whisper my petition into the ears of the sweet Infant Jesus, who loved to be folded in your arms, and the gratitude of my heart will ever be yours. Amen."}]},
+ {g:"Saints and angels",k:"lost",n:"St. Anthony — lost things",t:"St. Anthony, Help Me Find It",w:"The traditional short prayer when something is lost.",s:[
+  {l:"Dear St. Anthony, please come around;",r:"something is lost and cannot be found. Amen."}]},
+ {g:"Saints and angels",k:"gabriel",n:"St. Gabriel",t:"Prayer to Saint Gabriel the Archangel",w:"Gabriel brought the good news to Mary — patron of messengers and good news.",s:[
+  {l:"O blessed Archangel Gabriel, we beseech thee, intercede for us at the throne of divine mercy in our present necessities, that as thou didst announce to Mary the mystery of the Incarnation,",r:"so through thy prayers and patronage in heaven we may obtain the benefits of the same, and sing the praise of God forever in the land of the living. Amen."}]},
+ {g:"Protection",k:"school",n:"Kids at school",t:"Protection for My Children at School",w:"To St. John Bosco, patron saint of schoolchildren, and your children's Guardian Angels.",kids:1,s:[
+  {l:"Saint John Bosco, friend and patron of young people, watch over {kids} today at school. Holy Guardian Angels, stay close beside them: on the way there, in every classroom, at lunch and at play, and on the way home. Keep them safe from all harm and danger, in body and in soul. Give them good friends, clear minds and kind hearts,",r:"and bring them home to us safe and happy. Jesus, I trust in You. Amen."}]},
+ {g:"Protection",k:"angel",n:"Guardian Angel",t:"Prayer to Your Guardian Angel",w:"A simple prayer for protection — good to teach kids.",s:[
+  {l:"Angel of God, my guardian dear, to whom God's love commits me here,",r:"ever this day be at my side, to light and guard, to rule and guide. Amen."}]},
+ {g:"Protection",k:"shield",n:"Christ be with me",t:"Christ Be With Me",w:"From St. Patrick's Breastplate, an ancient prayer of protection.",s:[
+  {l:"Christ be with me, Christ within me, Christ behind me, Christ before me, Christ beside me, Christ to win me, Christ to comfort and restore me,",r:"Christ beneath me, Christ above me, Christ in quiet, Christ in danger, Christ in hearts of all that love me, Christ in mouth of friend and stranger. Amen."}]},
+ {g:"7 classic prayers",k:"memorare",n:"Memorare",t:"The Memorare",w:"Asking Mary's help in any need · St. Bernard of Clairvaux.",s:[
+  {l:"Remember, O most gracious Virgin Mary, that never was it known that anyone who fled to thy protection, implored thy help, or sought thine intercession was left unaided. Inspired by this confidence, I fly unto thee, O Virgin of virgins, my Mother;",r:"to thee do I come, before thee I stand, sinful and sorrowful. O Mother of the Word Incarnate, despise not my petitions, but in thy mercy hear and answer me. Amen."}]},
+ {g:"7 classic prayers",k:"spirit",n:"Come, Holy Spirit",t:"Come, Holy Spirit",w:"For guidance, wisdom and strength.",s:[
+  {l:"Come, Holy Spirit, fill the hearts of thy faithful and kindle in them the fire of thy love. Send forth thy Spirit, and they shall be created,",r:"and thou shalt renew the face of the earth."},
+  {l:"Let us pray. O God, who by the light of the Holy Spirit didst instruct the hearts of the faithful, grant that by the same Holy Spirit we may be truly wise and ever enjoy his consolations,",r:"through Christ our Lord. Amen."}]},
+ {g:"7 classic prayers",k:"anima",n:"Anima Christi",t:"Anima Christi (Soul of Christ)",w:"A prayer of closeness to Jesus, often prayed after Communion.",s:[
+  {l:"Soul of Christ, sanctify me. Body of Christ, save me. Blood of Christ, inebriate me. Water from the side of Christ, wash me. Passion of Christ, strengthen me. O good Jesus, hear me. Within thy wounds hide me.",r:"Suffer me not to be separated from thee. From the malicious enemy defend me. In the hour of my death call me, and bid me come unto thee, that with thy saints I may praise thee for ever and ever. Amen."}]},
+ {g:"7 classic prayers",k:"contrition",n:"Act of Contrition",t:"Act of Contrition",w:"Asking God's forgiveness — at night or at Confession.",s:[
+  {l:"O my God, I am heartily sorry for having offended thee, and I detest all my sins, because I dread the loss of heaven and the pains of hell; but most of all because they offend thee, my God, who art all good and deserving of all my love.",r:"I firmly resolve, with the help of thy grace, to confess my sins, to do penance, and to amend my life. Amen."}]},
+ {g:"7 classic prayers",k:"morning",n:"Morning Offering",t:"The Morning Offering",w:"Giving your whole day to God when you wake up.",s:[
+  {l:"O Jesus, through the Immaculate Heart of Mary, I offer you my prayers, works, joys and sufferings of this day, for all the intentions of your Sacred Heart, in union with the Holy Sacrifice of the Mass throughout the world,",r:"in reparation for my sins, for the intentions of all my relatives and friends, and in particular for the intentions of the Holy Father. Amen."}]},
+ {g:"7 classic prayers",k:"angelus",n:"The Angelus",t:"The Angelus",w:"Traditionally prayed at 6 a.m., noon and 6 p.m.",s:[
+  {l:"The Angel of the Lord declared unto Mary,",r:"and she conceived of the Holy Spirit.",n:HM},
+  {l:"Behold the handmaid of the Lord.",r:"Be it done unto me according to thy word.",n:HM},
+  {l:"And the Word was made flesh,",r:"and dwelt among us.",n:HM},
+  {l:"Pray for us, O holy Mother of God,",r:"that we may be made worthy of the promises of Christ."},
+  {l:"Let us pray. Pour forth, we beseech thee, O Lord, thy grace into our hearts; that we, to whom the Incarnation of Christ thy Son was made known by the message of an angel, may by his Passion and Cross be brought to the glory of his Resurrection,",r:"through the same Christ our Lord. Amen."}]},
+ {g:"7 classic prayers",k:"francis",n:"Peace Prayer",t:"Peace Prayer of St. Francis",w:"Lord, make me an instrument of your peace.",s:[
+  {l:"Lord, make me an instrument of your peace: where there is hatred, let me sow love; where there is injury, pardon; where there is doubt, faith; where there is despair, hope; where there is darkness, light; where there is sadness, joy.",r:"O divine Master, grant that I may not so much seek to be consoled as to console, to be understood as to understand, to be loved as to love. For it is in giving that we receive, it is in pardoning that we are pardoned, and it is in dying that we are born to eternal life. Amen."}]}
+];
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+let pk=ls("prayers.pick");if(!PR.some(p=>p.k===pk))pk="michael";
+if(ls("michael.n")&&!ls("prayers.n.michael"))ls("prayers.n.michael",ls("michael.n"));
+$("kids").value=ls("prayers.kids")||"";
+const cur=()=>PR.find(p=>p.k===pk);
+let mn=0;
+const mShow=()=>{$("mN").textContent=mn;ls("prayers.n."+pk,mn)};
+const fill=t=>{const k=$("kids").value.trim();return t.replace("{kids}",k?"my children, "+k+",":"my children")};
+function pList(){const gs=[...new Set(PR.map(p=>p.g))];
+  $("plist").innerHTML=gs.map(g=>'<h3>'+g+'</h3><div class="sets">'+PR.filter(p=>p.g===g).map(p=>'<button data-k="'+p.k+'" aria-pressed="'+(p.k===pk)+'">'+p.n+'</button>').join("")+'</div>').join("")}
+function pShow(){const p=cur();mStop();
+  $("pT").textContent=p.t;$("pW").textContent=p.w;$("kidsBox").hidden=!p.kids;
+  $("pBody").innerHTML=p.s.map((x,i)=>'<div class="pp" id="pp'+i+'"><p class="pl">'+esc(fill(x.l))+'</p>'+(x.n?'<p class="pn">'+esc(x.n)+'</p>':'')+(x.r?'<p class="pr"><b>You respond</b>'+esc(x.r)+'</p>':'')+'</div>').join("");
+  mn=+ls("prayers.n."+pk)||0;mShow();ls("prayers.pick",pk)}
+const mDim=i=>document.querySelectorAll("#pBody .pp").forEach((el,j)=>el.classList.toggle("dim",i!==undefined&&j!==i));
 const mPress=m=>document.querySelectorAll("#mModes [data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
 function mStop(){hush();mDim();mPress()}
-$("mModes").onclick=e=>{const m=e.target.closest("[data-m]")?.dataset.m;if(!m)return;mStop();mPress(m);mDim("l");
-  say(P.mich.l,()=>{mDim("r");if(m==="all")say(P.mich.r,()=>{mn++;mShow();mStop()});else timer=setTimeout(()=>{mn++;mShow();mStop()},P.mich.r.split(" ").length*430+800)})};
+$("plist").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;pk=b.dataset.k;pList();pShow();$("pT").scrollIntoView({behavior:"smooth",block:"start"})};
+$("kids").oninput=()=>{ls("prayers.kids",$("kids").value);const p=cur();p.s.forEach((x,i)=>{const el=document.querySelector("#pp"+i+" .pl");if(el)el.textContent=fill(x.l)})};
+$("mModes").onclick=e=>{const m=e.target.closest("[data-m]")?.dataset.m;if(!m)return;mStop();mPress(m);
+  const s=cur().s;let i=0;
+  const step=()=>{if(i>=s.length){mn++;mShow();mStop();return}
+    const x=s[i];mDim(i);say(fill(x.l),()=>{
+      const on=()=>{i++;timer=setTimeout(step,x.n?2500:400)};
+      if(!x.r)return on();
+      if(m==="all")say(x.r,on);else timer=setTimeout(on,x.r.split(" ").length*430+800)})};
+  step()};
 $("mStop").onclick=mStop;
 $("mPlus").onclick=()=>{mn++;mShow()};
 $("mReset").onclick=()=>{mn=0;mShow()};
-mShow();
+pList();pShow();
 build();idx();drawBeads();renderSets();render(false);
 try{if(localStorage.getItem("prayers.tab")==="M")tab(false)}catch(e){}
 }

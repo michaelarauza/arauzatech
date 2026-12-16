@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dog training</title>
+<meta name="theme-color" content="#f06a2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dog Training">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<meta name="claude:search" content="A simple dog training app with a built-in clicker, 5-rep sets and step-by-step stages for 26 skills in three levels: basics like sit, come and stay, real-life skills that unlock next, then tricks. A Problems tab gives short fixes for biting, running off, not listening and barking, with pug tips and a 3-week starter plan. Bold orange and brown look with a big clicker button.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110d);--ink:light-dark(#1d1a17,#f5ede6);--soft:light-dark(#6b5e55,#b9aa9e);--org:#f06a2a;--brn:light-dark(#3b2416,#2a1910);--ball:#e9f542;--line:light-dark(#eadfd6,#3a2b22);--card:light-dark(#fbf6f2,#21180f);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Rubik,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding-inline:max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--org);color:#1d1208}
+header .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;padding-block:16px 0}
+#dogName{background:transparent;border:0;font:800 clamp(30px,7vw,44px)/1.05 Rubik,sans-serif;color:#1d1208;width:min(100%,12ch);padding:2px 0;border-bottom:2px dashed #1d120855}
+#dogName::placeholder{color:#1d120880}
+.streak{margin-inline-start:auto;display:flex;gap:6px;align-items:flex-end}
+.streak div{text-align:center;font-size:13px;font-weight:600}
+.streak i{display:block;width:24px;height:24px;border-radius:50%;background:#1d120822;margin-bottom:3px}
+.streak i.on{background:var(--brn)}
+.streak .today i{outline:2px solid #1d1208;outline-offset:2px}
+#sync{font-size:13px;width:100%;margin:0;opacity:.75}
+.tabs{display:flex;gap:6px;width:100%;margin-top:4px}
+.tabs button{flex:1;border-radius:14px 14px 0 0;background:#1d12081f;color:#1d1208;font-size:17px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <label for="dogName" style="font-size:13px;font-weight:600;display:block">Training</label>
+      <input id="dogName" placeholder="Dog's name" maxlength="20" autocomplete="off">
+    </div>
+    <div class="streak" id="week" aria-label="Days trained this week"></div>
+    <p id="sync">Loading your progress…</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabTrain" aria-selected="true">Train</button>
+      <button role="tab" id="tabFix" aria-selected="false">Problems</button>
+    </div>
+  </div>
+</header>
+
+<style>
+main .wrap{padding-block:20px 40px;display:grid;gap:24px}
+.ses{background:var(--brn);color:#f8efe6;border-radius:24px;padding:clamp(18px,4vw,28px);display:grid;gap:14px}
+.ses h2{font-size:clamp(30px,6vw,42px)}
+.stagebar{display:flex;gap:6px}
+.stagebar span{flex:1;height:8px;border-radius:4px;background:#ffffff26}
+.stagebar span.done{background:var(--ball)}
+.stagebar span.cur{background:var(--org)}
+.ses .lbl{font-size:13px;opacity:.8;margin:0 0 4px}
+.ses .how{font-size:17px;margin:0}
+.ses .goal{margin:0;font-size:15px;opacity:.85}
+.clickrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin-top:8px}
+@media(max-width:460px){.clickrow{grid-template-columns:minmax(0,1fr);justify-items:center}.marks{width:100%}}
+#clicker{width:140px;height:178px;border-radius:48% 48% 44% 44%/40% 40% 60% 60%;background:radial-gradient(circle at 35% 25%,#ff9a5c,var(--org) 55%,#c24812);box-shadow:inset -10px -14px 0 #0000002a,0 10px 0 #00000040;display:grid;place-items:center;padding:0;position:relative;transition:transform .06s}
+#clicker::after{content:"";width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#c9cdd3 60%,#8d939b);box-shadow:inset 0 -5px 0 #0000002e}
+#clicker::before{content:"";position:absolute;top:-14px;left:50%;width:30px;height:24px;margin-left:-15px;border:5px solid #c9cdd3;border-bottom:0;border-radius:16px 16px 0 0}
+#clicker:active,#clicker.hit{transform:translateY(5px) scale(.98)}
+.marks{display:grid;gap:10px}
+.set{display:flex;gap:8px}
+.set b{flex:1;aspect-ratio:1;max-width:44px;border-radius:50%;border:2px solid #ffffff55;display:grid;place-items:center;font-family:Rubik;font-size:18px}
+.set b.y{background:var(--ball);border-color:var(--ball);color:#1d1208}
+.set b.n{background:#ffffff1a;border-color:#ffffff1a}
+.btns{display:flex;gap:8px}
+.yes{background:var(--ball);color:#1d1208;flex:2;font-size:18px;min-height:52px}
+.no{background:#ffffff22;color:#f8efe6;flex:1;min-height:52px}
+.small{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+.ghost{background:transparent;border:2px solid #ffffff40;color:#f8efe6;font-size:15px}
+#clock{font:700 20px Rubik;font-variant-numeric:tabular-nums;margin-inline-start:auto}
+#msg{margin:0;min-height:1.5em;font-weight:600;color:var(--ball)}
+.hint{margin:0;font-size:13px;opacity:.75}
+</style>
+<main>
+  <div class="wrap" id="train">
+    <section class="ses" aria-labelledby="skillName">
+      <div>
+        <p class="lbl" id="stageLbl"></p>
+        <h2 id="skillName"></h2>
+      </div>
+      <div class="stagebar" id="stagebar"></div>
+      <p class="how" id="how"></p>
+      <p class="goal" id="goal"></p>
+      <div class="clickrow">
+        <button id="clicker" aria-label="Click: mark the moment your dog gets it right"></button>
+        <div class="marks">
+          <div class="set" id="set" aria-label="This set of 5 reps"></div>
+          <div class="btns">
+            <button class="yes" id="hit">Got it</button>
+            <button class="no" id="miss">Missed</button>
+          </div>
+          <p class="hint">4 of 5 moves your dog up a stage.</p>
+        </div>
+      </div>
+      <p id="msg" role="status"></p>
+      <div class="small">
+        <button class="ghost" id="undo">Undo</button>
+        <button class="ghost" id="go">Start 5-min timer</button>
+        <span id="clock">0:00</span>
+      </div>
+      <p class="hint" id="tipLine">Short sessions, then play.</p>
+    </section>
+
+<style>
+.lib h3{font-size:22px;margin-bottom:12px}
+.lib ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lib li button{width:100%;height:100%;display:grid;gap:6px;text-align:start;background:var(--card);padding:12px 14px;border:2px solid transparent}
+.lib li button[aria-current=true]{border-color:var(--org)}
+.lib li button:disabled{opacity:.45;cursor:default}
+.lib .tier{grid-column:1/-1;margin-top:10px}.lib .tier:first-child{margin-top:0}
+.lib h4{font-size:18px;display:flex;justify-content:space-between;gap:8px}
+.lib h4 span{font:600 13px Inter,sans-serif;color:var(--soft);align-self:center}
+.lib .lock{margin:4px 0 0;font-size:13px;color:var(--soft)}
+.lib .nm{font-family:Rubik;font-weight:700;font-size:17px}
+.lib .st{font-size:13px;color:var(--soft)}
+.lib .bar{display:flex;gap:4px}
+.lib .bar i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.lib .bar i.on{background:var(--org)}
+.lib .bar.done i{background:var(--brn)}
+#reset{margin-top:14px;background:transparent;border:2px solid var(--line);color:var(--soft);font-size:15px}
+</style>
+    <section class="lib">
+      <h3>Skills</h3>
+      <ul id="list"></ul>
+      <button id="reset">Reset this skill</button>
+    </section>
+  </div>
+
+<style>
+#fix[hidden],#train[hidden]{display:none}
+.plan{background:var(--brn);color:#f8efe6;border-radius:24px;padding:clamp(18px,4vw,28px)}
+.plan h2{font-size:clamp(28px,6vw,38px);margin-bottom:14px}
+.plan ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.plan li{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center}
+.plan b{font-family:Rubik;color:var(--ball)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--org);color:#1d1208;min-height:40px;font-size:15px}
+.probs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.prob{background:var(--card);border-radius:20px;padding:18px;display:grid;gap:10px;align-content:start}
+.prob h3{font-size:24px}
+.prob p{margin:0;color:var(--soft);font-size:15px}
+.prob ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.prob .warn{color:var(--warn);font-weight:600;font-size:15px}
+.prob .chip{background:transparent;border:2px solid var(--org);color:var(--ink)}
+</style>
+  <div class="wrap" id="fix" hidden>
+    <section class="plan">
+      <h2>Start here</h2>
+      <ol id="plan"></ol>
+    </section>
+    <section class="probs" id="probs"></section>
+  </div>
+</main>
+
+<script>
+{
+const T1=[
+ {id:"name",n:"Name & focus",s:[
+  ["Say the name once in a quiet room. Click the moment your dog looks at you.","Eyes on you within 2 seconds"],
+  ["Same, while your dog sniffs a toy or the floor.","Turns to you with a mild distraction"],
+  ["Call the name from another room.","Comes to find you"],
+  ["Try it outside on leash.","Looks at you outdoors"]]},
+ {id:"sit",n:"Sit",s:[
+  ["Hold a treat at the nose and move it slowly up and back. Click as the rear touches the floor.","Bottom down following the treat"],
+  ["Same hand motion with no treat in it. Treat from the other hand after the click.","Sits for the hand signal"],
+  ["Say \"sit\" once, pause, then give the signal. Fade the signal over time.","Sits on the word"],
+  ["Ask for a 5-second sit, with you a step away or with a toy on the floor.","Holds the sit through a little difficulty"]]},
+ {id:"down",n:"Down",s:[
+  ["From a sit, lower a treat straight down between the paws, then slowly out. Click when elbows touch.","Lies down following the treat"],
+  ["Same motion with an empty hand.","Downs for the hand signal"],
+  ["Say \"down\" once, pause, then signal.","Downs on the word"],
+  ["Ask for a 10-second down before the click.","Stays down 10 seconds"]]},
+ {id:"come",n:"Come",s:[
+  ["Say the name and \"come\" in a happy voice and back away 2 steps. Click when your dog reaches you.","Runs to you over a short distance"],
+  ["Call from across the house.","Comes from another room"],
+  ["Backyard or a quiet area, on a long line.","Comes every time on the long line"],
+  ["Park on a long line, with mild distractions.","Leaves something interesting to come"]]},
+ {id:"stay",n:"Stay",s:[
+  ["Dog in a sit. Say \"stay\", count 2 seconds, click, then treat in place.","Holds 2 seconds"],
+  ["Build to 10 seconds, still standing beside your dog.","Holds 10 seconds"],
+  ["Take 3 steps away and come back before you click.","Holds while you move away"],
+  ["Step out of sight for 5 seconds.","Holds while you're out of view"]]},
+ {id:"leave",n:"Leave it",s:[
+  ["Treat in a closed fist. Wait. Click when your dog backs off, then treat from the other hand.","Stops trying to get the fist"],
+  ["Open hand with the treat. Close it if your dog goes for it.","Ignores the open hand"],
+  ["Treat on the floor, your foot ready to cover it. Say \"leave it\".","Leaves the floor treat"],
+  ["On leash, walk past a treat on the floor.","Walks past without pulling"]]},
+ {id:"walk",n:"Loose leash",s:[
+  ["Indoors, no leash. Click and treat each time your dog is at your side.","Stays by your leg for several steps"],
+  ["Leash on, 10 steps in the house or yard.","Leash stays slack 10 steps"],
+  ["When the leash goes tight, stop or turn around. Click when your dog comes back to your side.","Returns to your side without a tug"],
+  ["Quiet street for a block.","A block with a mostly slack leash"]]},
+ {id:"place",n:"Place / mat",s:[
+  ["Put a mat down. Click any paw on it and toss the treat off the mat.","Steps onto the mat"],
+  ["Click only for all four paws on the mat.","Stands fully on the mat"],
+  ["Ask for a down on the mat.","Goes to the mat and lies down"],
+  ["Stay on the mat while someone knocks or rings the bell.","Stays put through the door noise"]]},
+ {id:"drop",n:"Drop it",s:[
+  ["During play, hold a treat at the nose. Click when the toy falls, then give the toy back.","Lets go for the trade"],
+  ["Say \"drop\" before you show the treat.","Drops on the word, then gets treated"],
+  ["Use a favorite toy.","Drops the favorite toy"],
+  ["Try it outside.","Drops outdoors"]]},
+ {id:"door",n:"Wait at door",s:[
+  ["Hand on the door handle. Click when your dog stays still.","Stays still at the door"],
+  ["Open the door an inch. Close it if your dog moves.","Holds while it opens a crack"],
+  ["Open it all the way, then say \"ok\" to let your dog through.","Waits for the release word"],
+  ["Same at the car door.","Waits before jumping out"]]}
+];
+const T2=[
+ {id:"recall2",n:"Emergency recall",s:[
+  ["Pick a special word you never use otherwise, like \"here!\". Say it and give a jackpot: 5 treats, one at a time.","Runs to you on the special word"],
+  ["Call with the special word in the middle of play.","Leaves play to come"],
+  ["On a long line, call while your dog sniffs something great.","Leaves a good smell to come"],
+  ["In a fenced area, call from 20+ steps while another dog or person is nearby.","Comes past real distractions"]]},
+ {id:"heel",n:"Heel",s:[
+  ["Treat at your left leg. Click each step your dog's shoulder is at your knee.","3 steps in position"],
+  ["Same with an empty hand held at your waist.","10 steps on the signal"],
+  ["Add left turns, right turns and stops. Click when your dog stays with you.","Follows through turns"],
+  ["Heel past another person or dog.","Holds position past a distraction"]]},
+ {id:"settle",n:"Settle",s:[
+  ["Dog on the mat. Click any calm lying down, and treat between the paws.","Lies down calmly"],
+  ["Wait for a hip roll or head down before you click.","Relaxes on the mat"],
+  ["Click only after a full minute of calm.","Settles for 1 minute"],
+  ["Settle while you eat, or at a park bench.","Relaxes in a busy place"]]},
+ {id:"greet",n:"Polite greeting",s:[
+  ["Walk in the door. Click when all four paws stay on the floor.","No jumping when you come home"],
+  ["A helper walks up. Click four paws on the floor before they reach your dog.","Stays down as someone approaches"],
+  ["The helper pets your dog for 3 seconds.","Stays down while petted"],
+  ["Greet a stranger on a walk.","Polite with someone new"]]},
+ {id:"distdown",n:"Down at a distance",s:[
+  ["Ask for a down with you 1 step away.","Downs with you a step back"],
+  ["Ask from 3 steps away.","Downs from 3 steps"],
+  ["Ask from across the room.","Downs across the room"],
+  ["Ask outdoors while your dog is walking.","Drops into a down mid-walk"]]},
+ {id:"crate",n:"Crate love",s:[
+  ["Toss treats into the open crate. Click when your dog walks in on their own.","Goes in by choice"],
+  ["Close the door for 10 seconds, treating through the bars.","Calm with the door shut"],
+  ["Build to 5 minutes with a chew toy inside.","Relaxed for 5 minutes"],
+  ["Leave the room for 5 minutes.","Calm while you're away"]]},
+ {id:"stay2",n:"Stay with distractions",s:[
+  ["Dog in a stay. Bounce a ball once in place.","Holds through a ball bounce"],
+  ["Walk a full circle around your dog.","Holds while you circle"],
+  ["Open the front door and close it again.","Holds while the door opens"],
+  ["1-minute stay at the park.","Holds 1 minute outside"]]},
+ {id:"bed",n:"Go to bed",s:[
+  ["Stand next to the bed. Say \"bed\" and point. Click when your dog gets on it.","Goes to the bed nearby"],
+  ["Send from 3 steps away.","Goes from a short distance"],
+  ["Send from the doorway of the room.","Goes from the doorway"],
+  ["Send from another room.","Goes to bed on its own"]]}
+];
+const T3=[
+ {id:"touch",n:"Hand touch",s:[
+  ["Hold your flat palm near the nose. Click the moment the nose bumps it.","Nose bumps your palm"],
+  ["Move your hand a little left or right.","Follows the hand to touch"],
+  ["Say \"touch\" first, then show your hand.","Touches on the word"],
+  ["Hold your hand 6 steps away.","Runs over to touch"]]},
+ {id:"paw",n:"Shake",s:[
+  ["Treat in a closed fist at chest height. Click when a paw paws at it.","Lifts a paw to the fist"],
+  ["Offer an open palm instead. Click a paw landing on it.","Puts a paw in your hand"],
+  ["Say \"shake\" before you offer your hand.","Shakes on the word"],
+  ["Ask for the other paw with a new word.","Gives either paw"]]},
+ {id:"spin",n:"Spin",s:[
+  ["Lure in a small circle at nose height. Click when the circle is done.","Follows a full circle"],
+  ["Same circle with an empty hand.","Spins for the hand signal"],
+  ["Make the hand motion smaller each time.","Spins for a tiny signal"],
+  ["Say \"spin\" and give no signal.","Spins on the word"]]},
+ {id:"bow",n:"Bow",s:[
+  ["Dog standing. Lower a treat to the floor between the front paws. Click when the elbows dip.","Front end dips"],
+  ["Click only when the elbows touch and the rear stays up.","Full bow"],
+  ["Same with an empty hand.","Bows for the signal"],
+  ["Say \"bow\" and hold it 2 seconds.","Holds a bow on the word"]]},
+ {id:"roll",n:"Roll over",s:[
+  ["From a down, lure the nose toward the shoulder. Click as your dog tips onto its side.","Rolls onto its side"],
+  ["Keep luring over the back. Click as it rolls all the way.","Full roll"],
+  ["Same motion with an empty hand.","Rolls for the signal"],
+  ["Say \"roll over\".","Rolls on the word"]]},
+ {id:"bang",n:"Play dead",s:[
+  ["From a down, lure onto the side and click when the head rests on the floor.","Lies flat on its side"],
+  ["Build to 3 seconds still.","Holds 3 seconds"],
+  ["Add a finger-gun signal and the word \"bang\".","Drops on the signal"],
+  ["Ask from a stand.","Goes from standing to play dead"]]},
+ {id:"weave",n:"Through the legs",s:[
+  ["Stand with legs apart. Lure your dog through from front to back. Click as it comes out.","Walks through your legs"],
+  ["Take a step and lure through the other way.","Weaves one step"],
+  ["Weave 4 steps in a row.","Weaves 4 steps"],
+  ["Use a hand signal only.","Weaves on the signal"]]},
+ {id:"tidy",n:"Tidy up",s:[
+  ["Teach the toy hold first: click when your dog takes a toy in its mouth.","Holds a toy"],
+  ["Hold a basket under the mouth. Click when the toy drops in.","Drops the toy into the basket"],
+  ["Put the basket on the floor next to you.","Drops it in a floor basket"],
+  ["Say \"tidy\" with 3 toys on the floor.","Puts away 3 toys"]]}
+];
+const TIERS=[["Basics",T1],["Real life",T2],["Tricks",T3]];
+const SKILLS=TIERS.flatMap(([,a],t)=>a.map(x=>({...x,t})));
+const tierDone=t=>TIERS[t][1].every(x=>S.skills[x.id]?.done);
+const open=t=>t===0||tierDone(t-1);
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const dayKey=(d=new Date())=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+
+let S={name:"",cur:"sit",skills:{},log:{}};
+const sk=id=>S.skills[id]||(S.skills[id]={stage:0,set:[],low:0,done:false});
+let undoStack=[];
+
+try{const j=JSON.parse(localStorage.getItem("dogtrain")||"null");if(j&&j.skills)S=j}catch(e){}
+
+/* storage: db when available, local copy always */
+let db=null,col=null,ready=false;const chain={};
+function save(keys){
+  try{localStorage.setItem("dogtrain",JSON.stringify(S))}catch(e){}
+  if(!db||!ready)return;
+  for(const k of keys){
+    const data=k==="meta"?{name:S.name,cur:S.cur}:k==="log"?{days:S.log}:{...S.skills[k.slice(2)]};
+    chain[k]=(chain[k]||Promise.resolve()).then(()=>db.doc(col+"/"+k).set(data)).catch(()=>{$("sync").textContent="Couldn't save just now. It's kept on this device."});
+  }
+}
+
+/* clicker sound */
+let ac=null,sound=true;
+function click(){
+  if(!sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const len=Math.floor(ac.sampleRate*.025),b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3;
+    const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    f.type="highpass";f.frequency.value=1800;g.gain.value=.9;
+    src.buffer=b;src.connect(f).connect(g).connect(ac.destination);src.start();
+  }catch(e){}
+}
+
+function render(){
+  $("dogName").value=S.name||"";
+  const def=SKILLS.find(x=>x.id===S.cur)||SKILLS[1],p=sk(def.id),st=Math.min(p.stage,3);
+  $("skillName").textContent=def.n;
+  $("stageLbl").textContent=p.done?"All 4 stages done · keep it fresh":"Stage "+(st+1)+" of 4";
+  $("stagebar").innerHTML=[0,1,2,3].map(i=>`<span class="${p.done||i<st?"done":i===st?"cur":""}"></span>`).join("");
+  $("how").textContent=def.s[st][0];
+  $("goal").textContent="Goal: "+def.s[st][1];
+  $("set").innerHTML=[0,1,2,3,4].map(i=>{const v=p.set[i];return `<b class="${v===1?"y":v===0?"n":""}" aria-label="${v===1?"Hit":v===0?"Miss":"Not done"}">${v===1?"✓":v===0?"✕":""}</b>`}).join("");
+  $("undo").disabled=!undoStack.length;$("undo").style.opacity=undoStack.length?1:.4;
+  $("list").innerHTML=TIERS.map(([tn,arr],t)=>{const ok=open(t),dn=arr.filter(x=>S.skills[x.id]?.done).length,left=TIERS[t-1]?TIERS[t-1][1].filter(x=>!S.skills[x.id]?.done).length:0;
+    return `<li class="tier"><h4>${tn}<span>${ok?dn+" of "+arr.length+" learned":"Locked"}</span></h4>${ok?"":`<p class="lock">Unlocks when all ${TIERS[t-1][0].toLowerCase()} are learned · ${left} to go</p>`}</li>`+
+    arr.map(x=>{const q=S.skills[x.id]||{stage:0},s=Math.min(q.stage,4);
+    return `<li><button data-id="${x.id}" aria-current="${x.id===def.id}" ${ok?"":"disabled"}><span class="nm">${x.n}</span><span class="st">${!ok?"Locked":q.done?"Done":"Stage "+(Math.min(s,3)+1)}</span><span class="bar ${q.done?"done":""}">${[0,1,2,3].map(i=>`<i class="${i<s?"on":""}"></i>`).join("")}</span></button></li>`}).join("")}).join("");
+  const now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+  $("week").innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dayKey(d),on=(S.log[k]||0)>0;
+    return `<div class="${k===dayKey()?"today":""}"><i class="${on?"on":""}"></i>${"MTWTFSS"[i]}</div>`}).join("");
+  $("week").setAttribute("aria-label",Object.keys(S.log).filter(k=>k>=dayKey(mon)).length+" days trained this week");
+}
+
+function mark(v){
+  const id=S.cur,p=sk(id);
+  undoStack.push({id,p:JSON.parse(JSON.stringify(p)),log:{...S.log}});
+  if(undoStack.length>20)undoStack.shift();
+  if(v)click(),pulse();
+  p.set.push(v?1:0);
+  const k=dayKey();S.log[k]=(S.log[k]||0)+1;
+  for(const d of Object.keys(S.log))if(Date.now()-new Date(d+"T12:00").getTime()>90*864e5)delete S.log[d];
+  let m="";
+  if(p.set.length>=5){
+    const h=p.set.filter(Boolean).length;
+    if(h>=4){
+      if(p.stage>=3){const def=SKILLS.find(x=>x.id===id),was=tierDone(def.t);p.done=true;p.stage=4;m=h+" of 5 · this skill is learned! Practice it now and then.";
+        if(!was&&tierDone(def.t)&&TIERS[def.t+1])m="All "+TIERS[def.t][0].toLowerCase()+" learned! "+TIERS[def.t+1][0]+" skills are unlocked.";}
+      else{p.stage++;m=h+" of 5 · on to stage "+(p.stage+1)+"!";}
+      p.low=0;
+    }else if(h<=2){
+      p.low++;
+      if(p.low>=2&&p.stage>0&&!p.done){p.stage--;p.low=0;m=h+" of 5 · going back a stage to rebuild success.";}
+      else m=h+" of 5 · make it easier: quieter spot, closer, or a better treat.";
+    }else{p.low=0;m="3 of 5 · do another set at this stage.";}
+    p.set=[];
+  }
+  $("msg").textContent=m;
+  render();save(["s-"+id,"log"]);
+}
+function pulse(){const c=$("clicker");c.classList.add("hit");setTimeout(()=>c.classList.remove("hit"),90)}
+
+$("clicker").onclick=()=>{click();pulse()};
+$("hit").onclick=()=>mark(true);
+$("miss").onclick=()=>mark(false);
+$("undo").onclick=()=>{const u=undoStack.pop();if(!u)return;S.skills[u.id]=u.p;S.log=u.log;S.cur=u.id;$("msg").textContent="Last rep undone.";render();save(["s-"+u.id,"log","meta"])};
+function pick(id){S.cur=id;$("msg").textContent="";tab("train");render();save(["meta"]);$("skillName").scrollIntoView({behavior:"smooth",block:"start"})}
+$("list").onclick=e=>{const b=e.target.closest("button[data-id]");if(b)pick(b.dataset.id)};
+
+/* problems tab */
+const nameOf=id=>SKILLS.find(x=>x.id===id).n;
+const PLAN=[["Week 1",["name","sit"]],["Week 2",["come"]],["Week 3",["place","leave"]]];
+const PROBS=[
+ {t:"Biting",why:"At 1 year old this is usually overexcited play.",steps:[
+  "Teeth touch skin? Say \"oops\", stand up and turn away for 10 seconds. Then calm play with a toy.",
+  "Keep a chew toy handy and hand it over the moment mouthing starts.",
+  "Biting spikes in the evening zoomies. Give a chew or a crate nap before then.",
+  "Watch him with the kids. Teach them to freeze and fold their arms, not run or squeal."],
+  warn:"See a vet and a certified behavior consultant if he bites when touched, guarding food or toys, or scared, or if a bite breaks skin.",skills:["drop","leave"]},
+ {t:"Running off",why:"Every escape makes the habit stronger.",steps:[
+  "Outside, always use a harness and a 15–30 ft long line.",
+  "Practice Come with tiny bits of chicken.",
+  "Never call him for something he dislikes, like a bath."],skills:["come","name"]},
+ {t:"Not listening",why:"Too many distractions, too-boring treats, or too little exercise.",steps:[
+  "3–5 minute sessions, 2–3 times a day, before meals.",
+  "Start indoors and quiet, then add harder places slowly.",
+  "Use real treats like chicken or cheese, not kibble.",
+  "Give daily sniff walks. A bored dog listens less."],skills:["name","sit"]},
+ {t:"Barking",why:"Find the trigger: window, doorbell, boredom or wanting attention.",steps:[
+  "Don't answer it. Wait for 2 seconds of quiet, then give attention.",
+  "Block the window view.",
+  "Teach Place / mat for when the doorbell rings."],skills:["place"]},
+ {t:"Pug tips",why:"What matters for this breed.",steps:[
+  "Use a harness, not a collar, to protect his breathing.",
+  "He overheats fast. Train indoors on hot days and keep outdoor play short.",
+  "Use pea-sized treats and count them in his daily food."],skills:[]}
+];
+const chip=(id,c)=>`<button class="chip" data-go="${id}">${nameOf(id)}</button>`;
+$("plan").innerHTML=PLAN.map(([w,ids])=>`<li><b>${w}</b><span class="chips">${ids.map(id=>chip(id)).join("")}</span></li>`).join("");
+$("probs").innerHTML=PROBS.map(p=>`<article class="prob"><h3>${p.t}</h3><p>${p.why}</p><ul>${p.steps.map(s=>`<li>${s}</li>`).join("")}</ul>${p.warn?`<p class="warn">${p.warn}</p>`:""}${p.skills.length?`<div class="chips">${p.skills.map(id=>chip(id)).join("")}</div>`:""}</article>`).join("");
+$("fix").onclick=e=>{const b=e.target.closest("[data-go]");if(b)pick(b.dataset.go)};
+function tab(n){const f=n==="fix";$("fix").hidden=!f;$("train").hidden=f;$("tabFix").setAttribute("aria-selected",f);$("tabTrain").setAttribute("aria-selected",!f);
+  try{history.replaceState(null,"",f?"#problems":location.pathname+location.search)}catch(e){}}
+$("tabTrain").onclick=()=>tab("train");$("tabFix").onclick=()=>tab("fix");
+if(location.hash==="#problems")tab("fix");
+$("dogName").onchange=e=>{S.name=e.target.value.trim();save(["meta"])};
+let armed=0;
+$("reset").onclick=e=>{
+  const def=SKILLS.find(x=>x.id===S.cur);
+  if(Date.now()-armed>4000){armed=Date.now();e.target.textContent="Tap again to reset "+def.n;return}
+  armed=0;e.target.textContent="Reset this skill";
+  undoStack.push({id:S.cur,p:JSON.parse(JSON.stringify(sk(S.cur))),log:{...S.log}});
+  S.skills[S.cur]={stage:0,set:[],low:0,done:false};$("msg").textContent=def.n+" reset. Undo brings it back.";render();save(["s-"+S.cur]);
+};
+
+/* session timer */
+let t0=0,tick=null;
+$("go").onclick=()=>{
+  if(tick){clearInterval(tick);tick=null;$("go").textContent="Start 5-min timer";$("tipLine").textContent="Nice work. Play a little, then rest.";return}
+  t0=Date.now();$("go").textContent="Stop timer";
+  tick=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("clock").textContent=Math.floor(s/60)+":"+pad(s%60);
+    $("tipLine").textContent=s>=300?"Time's up. End on a win and take a break.":"Short sessions, then play."},500);
+};
+
+render();
+
+(async()=>{
+  try{
+    db=await claude.use("db");const user=await claude.use("user");
+    if(!db||!user){$("sync").textContent="Saved on this device.";return}
+    col="data/users/"+(await user.id());
+    const tm=setTimeout(()=>{$("sync").textContent="Saved on this device. Syncing is slow right now."},10000);
+    const snap=await db.collection(col).get();clearTimeout(tm);
+    const got={};for(const d of snap.docs)got[d.id]=d.data();
+    if(snap.docs.length){
+      if(got.meta){S.name=got.meta.name||"";S.cur=got.meta.cur||S.cur}
+      if(got.log)S.log={...got.log.days};
+      for(const k in got)if(k.startsWith("s-"))S.skills[k.slice(2)]={...got[k]};
+      ready=true;render();try{localStorage.setItem("dogtrain",JSON.stringify(S))}catch(e){}
+    }else if(!snap.metadata?.fromCache){
+      ready=true;save(["meta","log",...Object.keys(S.skills).map(k=>"s-"+k)]);
+    }
+    $("sync").textContent=ready?"Progress saved to your account.":"Saved on this device.";
+  }catch(e){$("sync").textContent="Saved on this device."}
+})();
+}
+</script>
+</body>
+</html>

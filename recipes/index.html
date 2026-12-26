@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget recipes</title>
+<meta name="robots" content="noindex">
+
+<meta name="claude:search" content="A hands-busy recipe display for a kitchen smart screen or tablet. Browse 125 budget meals by category or search, set the servings, check off ingredients, add your own recipes, send a shopping list to a phone with a QR code, then cook one large-type step at a time with several named timers running at once. Tomato red, white and yellow, with drawn plates. Also called cook mode, recipe kiosk or kitchen timer.">
+<style>
+/* Plain CSS on purpose: older Android WebViews must render this. */
+:root{--bg:#fff;--ink:#1d1412;--soft:#6b5a55;--line:#e6dcd9;--red:#c5281a;--yel:#ffd21f;--tile:#f7efed}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1110;--ink:#fff6f3;--soft:#cdb8b2;--line:#48322e;--tile:#2b1c1a}}
+:root[data-theme=dark]{--bg:#1b1110;--ink:#fff6f3;--soft:#cdb8b2;--line:#48322e;--tile:#2b1c1a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 "Hanken Grotesk",Roboto,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;font-weight:700;color:inherit;border:0;background:none;cursor:pointer;min-height:48px;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--yel);outline-offset:2px}
+h1,h2,p{margin:0}h1,h2{line-height:1.05;letter-spacing:-.02em}
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 20px;min-height:64px}
+header h1{font-size:26px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home,#act{white-space:nowrap;border:2px solid rgba(255,255,255,.7);border-radius:10px;padding:0 16px}
+#cost{font-size:20px;font-weight:700;white-space:nowrap}
+#dock{display:flex;gap:10px;overflow-x:auto;background:var(--yel);color:#1d1412;padding:8px 20px;flex:none}
+.t{flex:none;display:flex;align-items:center;gap:6px;background:#fff;border-radius:12px;padding:4px 6px 4px 14px}
+.t b{font-size:28px;line-height:1;font-variant-numeric:tabular-nums;min-width:86px}
+.t span{font-size:16px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t button{padding:0 12px;background:#f1e7e4;border-radius:8px;font-size:16px}
+.t.ring{background:#1d1412;color:#fff;animation:p 1s infinite}.t.ring button{background:var(--yel);color:#1d1412}
+@keyframes p{50%{opacity:.7}}
+</style>
+<header><button id="home" hidden>All meals</button><h1 id="title">What’s for dinner?</h1><span id="cost"></span><button id="pr" class="hb">Prices</button><button id="act"></button></header>
+<div id="dock" hidden aria-label="Running timers"></div>
+<main id="view"></main>
+<div id="say" role="status" style="position:absolute;left:-999px"></div>
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;padding:16px 20px}
+.card{background:var(--tile);border-radius:16px;padding:14px;text-align:left;display:flex;flex-direction:column}
+.card svg{width:100%;height:150px;display:block;margin-bottom:10px}
+.card strong{font-size:22px;line-height:1.12;flex:1}
+.card span{color:var(--soft);font-weight:500;margin-top:6px}.card em{font-style:normal;font-weight:800;color:var(--ink)}
+.note{color:var(--soft);font-size:15px;padding:0 20px 16px}
+.prep{display:flex;flex:1;flex-wrap:wrap}
+.side{flex:1 1 260px;background:var(--tile);padding:18px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.side svg{width:100%;height:150px}
+.serv{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:700}
+.serv button{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:28px;line-height:1}
+.go{background:var(--red);color:#fff;border-radius:14px;padding:0 28px;font-size:24px;min-height:64px;width:100%;max-width:340px}
+.list{flex:2 1 340px;padding:8px 20px 16px}
+.list button{display:flex;width:100%;gap:14px;align-items:center;text-align:left;border-bottom:1px solid var(--line);font-size:22px;font-weight:500;padding:8px 0;min-height:56px}
+.list i{flex:none;width:28px;height:28px;border:3px solid var(--ink);border-radius:8px;font-style:normal;line-height:21px;text-align:center;font-weight:800}
+.list b{flex:none;width:118px}.list .on{opacity:.5;text-decoration:line-through}
+.step{flex:1 0 auto;padding:18px 24px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.step p{font-size:clamp(28px,min(5.2vw,8vh),68px);line-height:1.13;font-weight:700;letter-spacing:-.02em;max-width:24em}
+.need{display:flex;flex-wrap:wrap;gap:8px}.need span{background:var(--tile);border-radius:10px;padding:6px 14px;font-size:20px}
+.start{align-self:flex-start;background:var(--yel);color:#1d1412;border-radius:14px;padding:0 26px;font-size:26px;min-height:64px}
+nav{flex:none;display:flex;gap:12px;align-items:center;padding:10px 20px;border-top:1px solid var(--line)}
+nav button{min-height:68px;border-radius:14px;font-size:24px;padding:0 24px;background:var(--tile)}
+nav .next{background:var(--red);color:#fff;flex:0 1 300px}
+nav div{flex:1;text-align:center;font-size:20px;color:var(--soft);font-weight:600}
+@media(min-width:800px){.grid{flex:1 0 auto;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr}.card{display:grid;grid-template-columns:44% 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:12px}.card svg{grid-row:1/5;height:100%;max-height:260px;margin:0;align-self:center}.card strong{grid-row:2;font-size:clamp(21px,2.3vw,32px)}.card span{grid-row:3}.note{padding-bottom:10px}}
+@media(max-width:520px){nav .next{flex:0 1 auto}.grid{grid-template-columns:1fr 1fr;padding:12px 16px;gap:10px}.card svg{height:104px}.card strong{font-size:19px}nav button{padding:0 16px;font-size:20px}nav div{font-size:16px}header{padding:8px 16px}header h1{font-size:21px}#cost{font-size:16px}}
+</style>
+<style>
+.hb{border:2px solid rgba(255,255,255,.7);border-radius:10px;padding:0 16px;white-space:nowrap}#act{background:#fff;color:#a51d11;border-color:#fff}
+.bar{display:flex;gap:10px;padding:10px 20px 0}.bar input{flex:0 0 150px;margin:0;height:48px}
+.chips{display:flex;gap:8px;overflow-x:auto;flex:1}.chips button{flex:none;border:2px solid var(--line);border-radius:12px;padding:0 13px;font-size:17px}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cards{flex:1 0 auto;display:flex;flex-direction:column}#cards .grid{padding-top:10px;padding-bottom:0}.none{padding:40px 20px;font-size:22px;flex:1}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 10px;color:var(--soft)}.pager button{background:var(--red);color:#fff;border-radius:12px;padding:0 24px;min-width:120px}.pager button:disabled{opacity:.25}
+@media(min-width:800px) and (max-height:560px){.grid{gap:10px}.card{padding:8px 12px;border-radius:14px}.card svg{max-height:110px;min-height:0}.card strong{font-size:20px;line-height:1.08}.card span{font-size:16px;margin-top:4px;line-height:1.2}#cards .grid{grid-auto-rows:minmax(130px,1fr)}}
+#plist{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;padding:4px 20px 16px}.pw{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;font-size:17px}.pw span{flex:1;color:var(--soft)}.pw b{color:var(--ink)}.pw em{font-style:normal;font-size:14px;color:var(--soft)}.pw .Yours,.pw .Online{color:var(--ink);font-weight:700}.pw input{width:92px;flex:none;margin:0;text-align:right}
+@media(max-width:700px){#plist{grid-template-columns:1fr}}@media(max-width:520px){.hb{padding:0 10px;font-size:15px}}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;padding:14px 20px}
+form label{display:block;font-weight:700;font-size:16px}form small{font-weight:400;font-size:14px;color:var(--soft)}
+input,textarea{display:block;width:100%;margin-top:4px;font:500 18px/1.4 Roboto,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--soft);border-radius:10px;padding:9px 12px}
+textarea{height:190px;resize:vertical}.three{grid-column:1/-1;display:grid;grid-template-columns:3fr 1fr 1fr;gap:12px}
+.btns{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.btns .go{width:auto}.btns p{flex:1;font-weight:700}
+.plain{border:2px solid var(--soft);border-radius:12px;padding:0 18px}
+.list .cp{justify-content:center;background:var(--red);color:#fff;border-radius:12px;font-weight:700;border:0}ol{padding-left:1.3em;font-size:19px}li{margin:8px 0}
+.qr{flex:1;display:flex;flex-wrap:wrap;gap:24px;padding:14px 24px;align-items:center;justify-content:center}
+.qr img{background:#fff;image-rendering:pixelated}
+.qr div{flex:0 1 420px;display:grid;gap:12px}.qr h2{font-size:30px}.qr button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+@media(max-width:520px){form,.three{grid-template-columns:1fr}#act{padding:0 10px;font-size:15px}}
+</style>
+<nav id="nav" hidden><button id="back">Back</button><div id="pos"></div><button id="next" class="next">Next step</button></nav>
+<script>
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+
+</script>
+<script>
+{
+/* ===== RECIPES: edit here =====
+ ing: [amount for 4 servings, unit, name, cost in dollars]
+ steps: {t:text, use:[ingredient positions, from 0], min:timer minutes, n:timer name} */
+const R=[
+{id:'chili',name:'Turkey and black bean chili',time:45,art:['#a5331f',['#2a1a18','#e8b04a','#d9583a'],'#7cae3b'],
+ ing:[[1,'lb','ground turkey',4.5],[2,'cans','black beans, drained',1.8],[1,'can','diced tomatoes',1.1],[1,'','onion, chopped',.9],[2,'tbsp','chili powder',.4],[1,'cup','water',0],[1,'cup','dry rice',.5]],
+ steps:[{t:'Start the rice, following the package.',use:[6],min:18,n:'Rice'},{t:'Brown the turkey and onion over medium-high heat until no pink is left. The turkey must reach 165°F.',use:[0,3],min:8,n:'Brown turkey'},{t:'Stir in the chili powder for one minute.',use:[4],min:1,n:'Toast spices'},{t:'Add beans, tomatoes and water. Bring to a simmer.',use:[1,2,5]},{t:'Simmer on low. Stir now and then.',min:20,n:'Simmer chili'},{t:'Taste for salt. Serve over the rice.'}]},
+{id:'chicken',name:'Sheet-pan chicken and potatoes',time:50,art:['#f3e3c0',['#c9792b','#e9b84f','#3f7d35'],'#3f7d35'],
+ ing:[[1.5,'lb','boneless chicken thighs',5.25],[1.5,'lb','potatoes, 1-inch chunks',1.5],[1,'head','broccoli, in florets',2],[2,'tbsp','oil',.3],[1,'tsp','garlic powder',.1],[1,'tsp','paprika',.1],[1,'tsp','salt',.05]],
+ steps:[{t:'Heat the oven to 425°F.',min:12,n:'Preheat'},{t:'Toss potatoes with half the oil and salt. Spread on a sheet pan.',use:[1,3,6]},{t:'Roast the potatoes alone.',min:15,n:'Potatoes'},{t:'Coat chicken and broccoli with the remaining oil, salt and spices. Wash your hands.',use:[0,2,4,5]},{t:'Add them to the pan and roast.',min:22,n:'Chicken'},{t:'Check the thickest piece. It must reach 165°F.'},{t:'Rest five minutes, then serve.',min:5,n:'Rest'}]},
+{id:'lentil',name:'Lemony lentil soup',time:45,art:['#c98a2e',['#8a5a1c','#ec7b25','#f3d36b'],'#5d9a3a'],
+ ing:[[1.5,'cups','brown lentils, rinsed',1.6],[3,'','carrots, sliced',.6],[1,'','onion, chopped',.9],[1,'can','diced tomatoes',1.1],[6,'cups','water',0],[2,'tsp','cumin',.2],[2,'tbsp','oil',.3],[1,'','lemon',.7]],
+ steps:[{t:'Cook onion and carrots in the oil until soft.',use:[1,2,6],min:7,n:'Soften veg'},{t:'Stir in the cumin for one minute.',use:[5],min:1,n:'Toast cumin'},{t:'Add lentils, tomatoes and water. Bring to a boil.',use:[0,3,4]},{t:'Lower the heat and simmer until tender.',min:30,n:'Lentils'},{t:'Squeeze in the lemon. Salt to taste.',use:[7]}]},
+{id:'rice',name:'Egg fried rice',time:20,art:['#f4e2ad',['#f2b620','#59a03d','#ec7b25'],'#59a03d'],
+ ing:[[4,'cups','cold cooked rice',1],[6,'','eggs, beaten',2],[2,'cups','frozen peas and carrots',1.2],[3,'tbsp','soy sauce',.4],[2,'tbsp','oil',.3],[4,'','green onions, sliced',.8]],
+ steps:[{t:'Scramble the eggs in half the oil until set. Move to a plate.',use:[1,4],min:3,n:'Eggs'},{t:'Add the remaining oil and the frozen vegetables. Cook on high.',use:[2],min:3,n:'Vegetables'},{t:'Add rice. Press flat and let it crisp.',use:[0],min:4,n:'Crisp rice'},{t:'Stir in soy sauce and eggs until steaming hot.',use:[3]},{t:'Top with green onions and serve.',use:[5]}]},
+{id:'taco',name:'Black bean tacos',time:20,art:['#efc766',['#33201c','#a63a86','#d8402a'],'#59a03d'],
+ ing:[[12,'','corn tortillas',1.5],[2,'cans','black beans, drained',1.8],[2,'cups','shredded cabbage',1],[1,'cup','shredded cheddar',2],[.5,'cup','salsa',1],[1,'tsp','cumin',.1],[1,'','lime',.5]],
+ steps:[{t:'Toss the cabbage with lime juice and a pinch of salt.',use:[2,6]},{t:'Warm beans with cumin and half the salsa. Mash some of them.',use:[1,4,5],min:6,n:'Beans'},{t:'Toast tortillas in a dry pan, about 30 seconds a side.',use:[0]},{t:'Fill with beans, cheese and cabbage. Top with the remaining salsa.',use:[3]}]},
+{id:'pasta',name:'Tuna and white bean pasta',time:25,art:['#f0cf7a',['#e2a86c','#f8efd9','#3f7d35'],'#3f7d35'],
+ ing:[[12,'oz','pasta',1.2],[2,'cans','tuna, drained',2.4],[1,'can','white beans, drained',.9],[5,'oz','spinach',2.25],[3,'cloves','garlic, sliced',.2],[3,'tbsp','oil',.45],[1,'','lemon',.7]],
+ steps:[{t:'Bring a large pot of salted water to a boil.',min:10,n:'Boil water'},{t:'Cook the pasta. Check the package time.',use:[0],min:10,n:'Pasta'},{t:'Scoop out a cup of pasta water, then drain.'},{t:'Warm garlic in the oil until it smells sweet.',use:[4,5],min:2,n:'Garlic'},{t:'Add beans, tuna and spinach. Stir until wilted.',use:[1,2,3],min:3,n:'Wilt spinach'},{t:'Toss in pasta, lemon and a splash of the pasta water.',use:[6]}]}
+];
+/* 119 more, priced from one ingredient price list */
+R.push(...[{"id":"chicken-fajitas","name":"Chicken fajitas","time":30,"cat":"c","art":["#e8c98f",["#e6b980","#d8402a","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[2,"","bell peppers",2.4,"bp"],[1,"","onion, chopped",0.9,"on"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[2,"tbsp","oil",0.3,"ol"],[8,"","flour tortillas",2.4,"ft"],[0.5,"cup","salsa",1.0,"ss"]],"steps":[{"t":"Slice the chicken, peppers and onion into thin strips.","use":[0,1,2]},{"t":"Toss everything with half the oil, the chili powder and cumin.","use":[3,4,5]},{"t":"Cook the chicken in the remaining oil over high heat. It must reach 165°F inside.","min":7,"n":"Cook chicken"},{"t":"Move the chicken to a clean plate. Cook the vegetables until charred.","min":6,"n":"Move chicken"},{"t":"Serve in warm tortillas with salsa.","use":[6,7]}]},{"id":"honey-garlic-chicken","name":"Honey garlic chicken","time":30,"cat":"c","art":["#f4e2ad",["#d9a066","#3f7d35","#d9a066"],"#3f7d35"],"ing":[[1.5,"lb","boneless chicken thighs",5.25,"ct"],[3,"tbsp","honey",0.75,"ho"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[4,"cloves","garlic, minced",0.28,"ga"],[1,"tbsp","cornstarch",0.06,"st"],[1,"tbsp","oil",0.15,"ol"],[1.5,"cups","dry rice",0.75,"rc"],[1,"head","broccoli, in florets",2.0,"bc"]],"steps":[{"t":"Start the rice, following the package.","use":[6],"min":18,"n":"Start rice"},{"t":"Stir honey, soy sauce, garlic and cornstarch with half a cup of water.","use":[1,2,3,4]},{"t":"Brown the chicken pieces in oil. It must reach 165°F inside.","use":[0,5],"min":10,"n":"Brown chicken"},{"t":"Steam the broccoli in a covered bowl or pan until bright green.","use":[7],"min":5,"n":"Steam broccoli"},{"t":"Pour the sauce over the chicken and bubble until thick.","min":2,"n":"Pour sauce"},{"t":"Serve over rice with the broccoli."}]},{"id":"chicken-burrito-bowls","name":"Chicken burrito bowls","time":35,"cat":"c","art":["#f4e2ad",["#d9a066","#2a1a18","#f6c945"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken thighs",4.38,"ct"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[1,"tbsp","oil",0.15,"ol"],[1.5,"cups","dry rice",0.75,"rc"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[1,"cup","salsa",2.0,"ss"],[1,"","lime",0.5,"li"]],"steps":[{"t":"Start the rice, following the package.","use":[4],"min":18,"n":"Start rice"},{"t":"Cut the chicken into bite-size pieces. Coat with chili powder and cumin.","use":[0,1,2]},{"t":"Cook the chicken in oil over medium-high heat. It must reach 165°F inside.","use":[3],"min":9,"n":"Cook chicken"},{"t":"Warm the beans and corn together.","use":[5,6],"min":4,"n":"Warm beans"},{"t":"Build bowls with rice, chicken, beans, corn and salsa. Squeeze lime on top.","use":[7,8]}]},{"id":"baked-bbq-drumsticks-and-slaw","name":"Baked BBQ drumsticks and slaw","time":50,"cat":"c","art":["#e8c98f",["#c9792b","#c3d98a","#ec7b25"],"#3f7d35"],"ing":[[3,"lb","chicken drumsticks",5.4,"bd"],[0.75,"cup","barbecue sauce",1.2,"bq"],[4,"cups","shredded cabbage",2.0,"cg"],[2,"","carrots",0.4,"ca"],[2,"tbsp","vinegar",0.16,"vi"],[1,"tbsp","honey",0.25,"ho"],[2,"tbsp","mayo",0.24,"my"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Season the drumsticks with salt and pepper. Bake on a lined pan.","use":[0],"min":30,"n":"Bake drumsticks"},{"t":"Brush with barbecue sauce and bake again. It must reach 165°F inside.","use":[1],"min":12,"n":"Bake drumsticks"},{"t":"Toss cabbage and carrots with vinegar, honey and mayo.","use":[2,3,4,5,6]},{"t":"Serve the drumsticks with the slaw."}]},{"id":"chicken-stir-fry","name":"Chicken stir-fry","time":25,"cat":"c","art":["#f4e2ad",["#e6b980","#3f7d35","#d8402a"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[1,"head","broccoli, in florets",2.0,"bc"],[1,"","bell pepper",1.2,"bp"],[2,"","carrots",0.4,"ca"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[1,"tbsp","grated ginger",0.3,"gi"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","cornstarch",0.06,"st"],[2,"tbsp","oil",0.3,"ol"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[9],"min":18,"n":"Start rice"},{"t":"Stir soy sauce, ginger, garlic and cornstarch with half a cup of water.","use":[4,5,6,7]},{"t":"Slice the chicken thin and cook in half the oil over high heat. It must reach 165°F inside.","use":[0,8],"min":6,"n":"Slice chicken"},{"t":"Move the chicken to a clean plate. Stir-fry broccoli, pepper and carrots in the remaining oil.","use":[1,2,3],"min":5,"n":"Move chicken"},{"t":"Return the chicken, add the sauce and stir until glossy.","min":2,"n":"Return chicken"},{"t":"Serve over rice."}]},{"id":"lemon-herb-chicken-and-couscous","name":"Lemon herb chicken and couscous","time":30,"cat":"c","art":["#f4e2ad",["#e6b980","#f7d64a","#6fa045"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[1,"","lemon",0.7,"lm"],[2,"tsp","Italian seasoning",0.2,"is"],[2,"tbsp","oil",0.3,"ol"],[1,"cup","dry couscous",1.2,"cs"],[2,"","zucchini",2.0,"zu"],[2,"","tomatoes",1.4,"to"]],"steps":[{"t":"Rub the chicken with half the oil, the Italian seasoning, salt and pepper.","use":[0,2,3]},{"t":"Pan-cook the chicken, turning once. It must reach 165°F inside.","min":14,"n":"Pan-cook chicken"},{"t":"Pour a cup of boiling water over the couscous. Cover.","use":[4],"min":5,"n":"Couscous"},{"t":"Cook the zucchini and tomatoes in the remaining oil until soft.","use":[5,6],"min":6,"n":"Cook zucchini"},{"t":"Slice the chicken. Serve on couscous with the vegetables and a squeeze of lemon.","use":[1]}]},{"id":"chicken-coconut-curry","name":"Chicken coconut curry","time":35,"cat":"c","art":["#f4e2ad",["#d9a066","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken thighs",4.38,"ct"],[1,"","onion, chopped",0.9,"on"],[2,"tbsp","curry powder",0.7,"cy"],[1,"can","light coconut milk",2.0,"cm"],[1,"","bell pepper",1.2,"bp"],[5,"oz","spinach",2.25,"sp"],[1,"tbsp","oil",0.15,"ol"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Cook the onion in oil until soft.","use":[1,6],"min":5,"n":"Cook onion"},{"t":"Stir in the curry powder for one minute.","use":[2],"min":1,"n":"Stir curry"},{"t":"Add bite-size chicken, pepper and coconut milk. Simmer. It must reach 165°F inside.","use":[0,3,4],"min":15,"n":"Add chicken"},{"t":"Stir in the spinach until wilted.","use":[5]},{"t":"Serve over rice."}]},{"id":"chicken-cacciatore","name":"Chicken cacciatore","time":45,"cat":"c","art":["#c4512f",["#d9a066","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1.5,"lb","boneless chicken thighs",5.25,"ct"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[8,"oz","mushrooms, sliced",2.4,"mu"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[2,"tsp","Italian seasoning",0.2,"is"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","oil",0.15,"ol"],[8,"oz","pasta",0.8,"pa"]],"steps":[{"t":"Brown the chicken in oil on both sides.","use":[0,7],"min":8,"n":"Brown chicken"},{"t":"Add onion, pepper, mushrooms and garlic. Cook until soft.","use":[1,2,3,6],"min":6,"n":"Add onion"},{"t":"Add the crushed tomatoes and Italian seasoning. Simmer covered. It must reach 165°F inside.","use":[4,5],"min":20,"n":"Add crushed"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[8],"min":10,"n":"Cook pasta"},{"t":"Serve the chicken and sauce over the pasta."}]},{"id":"greek-chicken-pitas","name":"Greek chicken pitas","time":30,"cat":"c","art":["#e8c98f",["#e6b980","#f7d64a","#8fc46a"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[2,"tsp","oregano",0.2,"or"],[1,"tbsp","oil",0.15,"ol"],[1,"","lemon",0.7,"lm"],[4,"","pitas",2.0,"pi"],[1,"","cucumber",0.9,"C2"],[2,"","tomatoes",1.4,"to"],[0.75,"cup","plain Greek yogurt",1.05,"gy"],[0.5,"","red onion",0.5,"ro"]],"steps":[{"t":"Cut the chicken into strips. Coat with oil, oregano, salt and half the lemon juice.","use":[0,1,2,3]},{"t":"Cook the chicken over medium-high heat. It must reach 165°F inside.","min":8,"n":"Cook chicken"},{"t":"Stir the yogurt with the remaining lemon juice and a pinch of salt.","use":[7]},{"t":"Slice the cucumber, tomatoes and red onion.","use":[5,6,8]},{"t":"Fill warm pitas with chicken, vegetables and yogurt sauce.","use":[4]}]},{"id":"chicken-and-broccoli-rice-bake","name":"Chicken and broccoli rice bake","time":60,"cat":"c","art":["#f4e2ad",["#d9a066","#3f7d35","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken thighs",4.38,"ct"],[1.25,"cups","dry rice",0.62,"rc"],[1,"head","broccoli, in florets",2.0,"bc"],[1,"","onion, chopped",0.9,"on"],[2.5,"cups","low-sodium broth",1.25,"bk"],[1,"cup","shredded cheddar",2.0,"cd"],[1,"tsp","garlic powder",0.1,"gp"]],"steps":[{"t":"Heat the oven to 375°F.","min":12,"n":"Preheat"},{"t":"Stir rice, onion, garlic powder and hot broth in a baking dish.","use":[1,3,4,6]},{"t":"Lay bite-size chicken on top. Cover tightly with foil and bake.","use":[0],"min":35,"n":"Bake chicken"},{"t":"Add the broccoli, cover and bake again. It must reach 165°F inside.","use":[2],"min":10,"n":"Add broccoli"},{"t":"Top with cheddar and rest until it melts.","use":[5],"min":5,"n":"Melt cheese"}]},{"id":"peanut-chicken-noodles","name":"Peanut chicken noodles","time":25,"cat":"c","art":["#f0cf7a",["#e6b980","#8fc447","#c3d98a"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[10,"oz","pasta",1.0,"pa"],[5,"tbsp","peanut butter",0.6,"pn"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[1,"","lime",0.5,"li"],[1,"tbsp","honey",0.25,"ho"],[3,"cups","shredded cabbage",1.5,"cg"],[2,"","carrots",0.4,"ca"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Whisk peanut butter, soy sauce, honey and lime juice with a splash of hot water.","use":[2,3,4,5]},{"t":"Slice the chicken thin and cook in oil. It must reach 165°F inside.","use":[0,8],"min":7,"n":"Slice chicken"},{"t":"Add cabbage and carrots. Stir until just soft.","use":[6,7],"min":3,"n":"Add cabbage"},{"t":"Toss in the pasta and peanut sauce."}]},{"id":"chicken-enchilada-skillet","name":"Chicken enchilada skillet","time":30,"cat":"c","art":["#e8c98f",["#e6b980","#f3dfc0","#2a1a18"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[1,"","onion, chopped",0.9,"on"],[1,"can","black beans, drained",0.9,"bb"],[1.5,"cups","salsa",3.0,"ss"],[8,"","corn tortillas",1.0,"tt"],[1,"cup","shredded cheddar",2.0,"cd"],[1,"tsp","cumin",0.1,"cu"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook the onion and bite-size chicken in oil with the cumin. It must reach 165°F inside.","use":[0,1,6,7],"min":9,"n":"Cook onion"},{"t":"Stir in the beans and salsa. Simmer.","use":[2,3],"min":5,"n":"Stir beans"},{"t":"Tear the tortillas into strips and fold them in.","use":[4]},{"t":"Top with cheddar and cover until melted.","use":[5],"min":3,"n":"Melt cheese"}]},{"id":"sheet-pan-chicken-and-sweet-potatoes","name":"Sheet-pan chicken and sweet potatoes","time":50,"cat":"c","art":["#e8c98f",["#d9a066","#e87f35","#a63a86"],"#3f7d35"],"ing":[[1.5,"lb","boneless chicken thighs",5.25,"ct"],[1.5,"lb","sweet potatoes",1.95,"sw"],[1,"","red onion",1.0,"ro"],[2,"tsp","paprika",0.2,"pk"],[1,"tsp","garlic powder",0.1,"gp"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Toss sweet potatoes and red onion with half the oil and salt. Roast.","use":[1,2,5],"min":15,"n":"Toss sweet"},{"t":"Rub the chicken with the remaining oil, paprika and garlic powder.","use":[0,3,4]},{"t":"Add the chicken to the pan and roast. It must reach 165°F inside.","min":22,"n":"Add chicken"},{"t":"Rest, then serve.","min":5,"n":"Rest"}]},{"id":"chicken-patties-with-greens-and-beans","name":"Chicken patties with greens and beans","time":30,"cat":"c","art":["#e8c98f",["#e6b980","#2f6b3a","#f8efd9"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[2,"cloves","garlic, minced",0.14,"ga"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"tsp","paprika",0.1,"pk"],[1,"bag","chopped kale",1.8,"ka"],[1,"can","white beans, drained",1.0,"wb"],[2,"tbsp","oil",0.3,"ol"],[0.5,"","lemon",0.35,"lm"]],"steps":[{"t":"Chop the chicken very fine. Mix with garlic, Italian seasoning, paprika and salt.","use":[0,1,2,3]},{"t":"Shape into eight thin patties and wash your hands."},{"t":"Cook the patties in half the oil, turning once. It must reach 165°F inside.","use":[6],"min":10,"n":"Cook patties"},{"t":"Cook the kale in the remaining oil with a splash of water.","use":[4],"min":5,"n":"Cook kale"},{"t":"Stir in the beans and lemon. Serve with the patties.","use":[5,7]}]},{"id":"teriyaki-chicken-bowls","name":"Teriyaki chicken bowls","time":30,"cat":"c","art":["#f4e2ad",["#d9a066","#8fc46a","#ec7b25"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken thighs",4.38,"ct"],[4,"tbsp","low-sodium soy sauce",0.52,"so"],[2,"tbsp","brown sugar",0.1,"su"],[1,"tbsp","grated ginger",0.3,"gi"],[2,"cloves","garlic, minced",0.14,"ga"],[1,"tbsp","cornstarch",0.06,"st"],[1,"tbsp","oil",0.15,"ol"],[1.5,"cups","dry rice",0.75,"rc"],[1,"","cucumber",0.9,"C2"],[2,"","carrots",0.4,"ca"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Stir soy sauce, brown sugar, ginger, garlic and cornstarch with half a cup of water.","use":[1,2,3,4,5]},{"t":"Cook bite-size chicken in oil. It must reach 165°F inside.","use":[0,6],"min":9,"n":"Cook chicken"},{"t":"Add the sauce and bubble until shiny.","min":2,"n":"Add sauce"},{"t":"Serve over rice with sliced cucumber and carrots.","use":[8,9]}]},{"id":"chicken-pesto-style-pasta","name":"Chicken pesto-style pasta","time":30,"cat":"c","art":["#f0cf7a",["#e6b980","#3f7d35","#fff3d6"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[10,"oz","pasta",1.0,"pa"],[6,"oz","spinach",2.7,"sp"],[2,"cloves","garlic, minced",0.14,"ga"],[0.5,"cup","grated parmesan",1.3,"pm"],[3,"tbsp","oil",0.45,"ol"],[1,"","lemon",0.7,"lm"],[2,"","tomatoes",1.4,"to"]],"steps":[{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Blend or finely chop spinach, garlic and parmesan with most of the oil and the lemon.","use":[2,3,4,5,6]},{"t":"Cook bite-size chicken in the remaining oil. It must reach 165°F inside.","use":[0],"min":8,"n":"Cook chicken"},{"t":"Toss pasta, chicken, sauce and chopped tomatoes with a splash of pasta water.","use":[7]}]},{"id":"slow-cooker-salsa-chicken","name":"Slow cooker salsa chicken","time":255,"cat":"c","art":["#e8c98f",["#d9a066","#d9432f","#2a1a18"],"#3f7d35"],"ing":[[1.5,"lb","boneless chicken thighs",5.25,"ct"],[1.5,"cups","salsa",3.0,"ss"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[1,"tbsp","chili powder",0.2,"cp"],[8,"","corn tortillas",1.0,"tt"]],"steps":[{"t":"Put the chicken, salsa, beans, corn and chili powder in the slow cooker.","use":[0,1,2,3,4]},{"t":"Cook on high. It must reach 165°F inside.","min":240,"n":"Slow cooker"},{"t":"Shred the chicken with two forks and stir."},{"t":"Serve in warm tortillas.","use":[5]}]},{"id":"chicken-caesar-style-wraps","name":"Chicken Caesar-style wraps","time":20,"cat":"c","art":["#e8c98f",["#e6b980","#6fae45","#fff3d6"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[1,"head","romaine lettuce",2.0,"rm"],[0.33,"cup","grated parmesan",0.86,"pm"],[0.5,"cup","plain Greek yogurt",0.7,"gy"],[0.5,"","lemon",0.35,"lm"],[1,"tbsp","mustard",0.1,"ds"],[1,"clove","garlic, minced",0.07,"ga"],[4,"","flour tortillas",1.2,"ft"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Season the chicken with salt and pepper. Pan-cook in oil. It must reach 165°F inside.","use":[0,8],"min":14,"n":"Season chicken"},{"t":"Stir yogurt, lemon, mustard, garlic and parmesan together.","use":[2,3,4,5,6]},{"t":"Slice the chicken. Toss with chopped romaine and the dressing.","use":[1]},{"t":"Roll up in tortillas.","use":[7]}]},{"id":"chicken-pot-pie-skillet","name":"Chicken pot pie skillet","time":40,"cat":"c","art":["#e0a848",["#e6b980","#f3dfc0","#ec7b25"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[1,"","onion, chopped",0.9,"on"],[3,"","carrots",0.6,"ca"],[1,"cup","frozen peas",0.7,"pe"],[0.25,"cup","flour",0.05,"fl"],[1,"cup","milk",0.25,"mi"],[1,"cup","low-sodium broth",0.5,"bk"],[2,"tbsp","oil",0.3,"ol"],[4,"slices","whole wheat bread",0.6,"bs"]],"steps":[{"t":"Cook the onion and carrots in half the oil.","use":[1,2,7],"min":7,"n":"Cook onion"},{"t":"Add bite-size chicken and cook through. It must reach 165°F inside.","use":[0],"min":8,"n":"Add chicken"},{"t":"Stir in the flour for one minute.","use":[4],"min":1,"n":"Stir flour"},{"t":"Slowly stir in the milk and broth. Simmer until thick.","use":[5,6],"min":5,"n":"Slowly stir"},{"t":"Add the peas. Toast the bread brushed with the remaining oil.","use":[3,8]},{"t":"Serve the filling with the toast."}]},{"id":"chicken-quinoa-salad","name":"Chicken quinoa salad","time":35,"cat":"c","art":["#f4e2ad",["#e6b980","#8fc46a","#d9432f"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[1,"cup","dry quinoa",2.0,"qn"],[1,"","cucumber",0.9,"C2"],[2,"","tomatoes",1.4,"to"],[0.5,"","red onion",0.5,"ro"],[0.33,"cup","crumbled feta",0.99,"fe"],[1,"","lemon",0.7,"lm"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Simmer the quinoa in twice as much water, covered.","use":[1],"min":15,"n":"Simmer quinoa"},{"t":"Season the chicken with salt and cook in half the oil. It must reach 165°F inside.","use":[0,7],"min":14,"n":"Season chicken"},{"t":"Chop the cucumber, tomatoes and red onion.","use":[2,3,4]},{"t":"Toss quinoa with the vegetables, feta, lemon and remaining oil.","use":[5,6]},{"t":"Slice the chicken and serve on top."}]},{"id":"oven-chicken-parmesan","name":"Oven chicken parmesan","time":40,"cat":"c","art":["#c4512f",["#e6b980","#fff3d6","#ffd34d"],"#3f7d35"],"ing":[[1.25,"lb","boneless chicken breast",5.0,"cb"],[3,"slices","whole wheat bread",0.45,"bs"],[0.33,"cup","grated parmesan",0.86,"pm"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"","egg",0.33,"eg"],[1.5,"cups","marinara sauce",1.65,"ms"],[0.75,"cup","shredded mozzarella",1.5,"mz"],[8,"oz","pasta",0.8,"pa"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Crumble the bread. Mix with parmesan and Italian seasoning.","use":[1,2,3]},{"t":"Slice the chicken into thin cutlets. Dip in beaten egg, then crumbs.","use":[0,4]},{"t":"Bake on an oiled pan. It must reach 165°F inside.","min":18,"n":"Bake chicken"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[7],"min":10,"n":"Cook pasta"},{"t":"Top the chicken with marinara and mozzarella. Bake until melted.","use":[5,6],"min":4,"n":"Melt cheese"},{"t":"Serve with the pasta."}]},{"id":"buffalo-chicken-stuffed-potatoes","name":"Buffalo chicken stuffed potatoes","time":60,"cat":"c","art":["#e8c98f",["#f0d588","#e6b980","#ffffff"],"#3f7d35"],"ing":[[2.5,"lb","potatoes",2.5,"po"],[1,"lb","boneless chicken breast",4.0,"cb"],[4,"tbsp","hot sauce",0.48,"hs"],[0.5,"cup","plain Greek yogurt",0.7,"gy"],[3,"","green onions, sliced",0.6,"gr"],[2,"stalks","celery",0.5,"ce"],[0.5,"cup","shredded cheddar",1.0,"cd"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Prick the potatoes and bake until soft.","use":[0],"min":50,"n":"Prick potatoes"},{"t":"Simmer the chicken in salted water. It must reach 165°F inside.","use":[1],"min":15,"n":"Simmer chicken"},{"t":"Shred the chicken and mix with hot sauce.","use":[2]},{"t":"Split the potatoes. Fill with chicken, cheddar, yogurt, celery and green onions.","use":[3,4,5,6]}]},{"id":"beef-and-broccoli","name":"Beef and broccoli","time":30,"cat":"m","art":["#f4e2ad",["#7a4630","#3f7d35","#7a4630"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[1,"head","broccoli, in florets",2.0,"bc"],[4,"tbsp","low-sodium soy sauce",0.52,"so"],[1,"tbsp","brown sugar",0.05,"su"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[1,"tbsp","cornstarch",0.06,"st"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Stir soy sauce, brown sugar, garlic, ginger and cornstarch with half a cup of water.","use":[2,3,4,5,6]},{"t":"Brown the beef and drain the fat. It must reach 160°F inside.","use":[0],"min":8,"n":"Brown beef"},{"t":"Add the broccoli and a splash of water. Cover.","use":[1],"min":4,"n":"Add broccoli"},{"t":"Add the sauce and stir until thick.","min":2,"n":"Add sauce"},{"t":"Serve over rice."}]},{"id":"stuffed-pepper-skillet","name":"Stuffed pepper skillet","time":35,"cat":"m","art":["#c4512f",["#7a4630","#d8402a","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[3,"","bell peppers",3.6,"bp"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[1,"cup","dry rice",0.5,"rc"],[1.5,"cups","low-sodium broth",0.75,"bk"],[0.75,"cup","shredded cheddar",1.5,"cd"],[1,"tsp","Italian seasoning",0.1,"is"]],"steps":[{"t":"Brown the beef with the onion. Drain the fat. It must reach 160°F inside.","use":[0,2],"min":8,"n":"Brown beef"},{"t":"Add chopped peppers, tomatoes, Italian seasoning, rice and broth.","use":[1,3,4,5,7]},{"t":"Cover and simmer until the rice is tender.","min":20,"n":"Simmer"},{"t":"Top with cheddar and cover to melt.","use":[6],"min":3,"n":"Melt cheese"}]},{"id":"spaghetti-and-meat-sauce","name":"Spaghetti and meat sauce","time":40,"cat":"m","art":["#c4512f",["#7a4630","#c4392a","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[12,"oz","pasta",1.2,"pa"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"tsp","Italian seasoning",0.2,"is"],[2,"","carrots",0.4,"ca"]],"steps":[{"t":"Brown the beef with the onion and finely chopped carrots. Drain the fat. It must reach 160°F inside.","use":[0,3,6],"min":9,"n":"Brown beef"},{"t":"Stir in garlic and Italian seasoning for one minute.","use":[4,5],"min":1,"n":"Stir garlic"},{"t":"Add the crushed tomatoes and simmer.","use":[2],"min":20,"n":"Add crushed"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Serve the sauce over the pasta."}]},{"id":"beef-taco-salad","name":"Beef taco salad","time":25,"cat":"m","art":["#e8c98f",["#7a4630","#6fae45","#2a1a18"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[1,"head","romaine lettuce",2.0,"rm"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[2,"","tomatoes",1.4,"to"],[1,"cup","salsa",2.0,"ss"],[0.5,"cup","shredded cheddar",1.0,"cd"]],"steps":[{"t":"Brown the beef with chili powder and cumin. Drain the fat. It must reach 160°F inside.","use":[0,1,2],"min":8,"n":"Brown beef"},{"t":"Warm the beans and corn.","use":[4,5],"min":4,"n":"Warm beans"},{"t":"Chop the romaine and tomatoes.","use":[3,6]},{"t":"Top the romaine with beef, beans, corn, tomatoes, cheddar and salsa.","use":[7,8]}]},{"id":"korean-style-beef-bowls","name":"Korean-style beef bowls","time":25,"cat":"m","art":["#f4e2ad",["#7a4630","#8fc46a","#ec7b25"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[2,"tbsp","brown sugar",0.1,"su"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[1,"tbsp","hot sauce",0.12,"hs"],[1.5,"cups","dry rice",0.75,"rc"],[1,"","cucumber",0.9,"C2"],[2,"","carrots",0.4,"ca"],[3,"","green onions, sliced",0.6,"gr"]],"steps":[{"t":"Start the rice, following the package.","use":[6],"min":18,"n":"Start rice"},{"t":"Brown the beef and drain the fat. It must reach 160°F inside.","use":[0],"min":8,"n":"Brown beef"},{"t":"Add soy sauce, brown sugar, garlic, ginger and hot sauce. Bubble.","use":[1,2,3,4,5],"min":3,"n":"Add soy"},{"t":"Slice the cucumber and carrots.","use":[7,8]},{"t":"Serve beef over rice with the vegetables and green onions.","use":[9]}]},{"id":"beef-and-bean-burritos","name":"Beef and bean burritos","time":25,"cat":"m","art":["#f4e2ad",["#7a4630","#a8714a","#f3dfc0"],"#3f7d35"],"ing":[[0.75,"lb","ground beef, 80% lean",4.88,"gb"],[1,"can","pinto beans, drained",0.9,"pb"],[1,"","onion, chopped",0.9,"on"],[1,"tbsp","chili powder",0.2,"cp"],[0.75,"cup","dry rice",0.38,"rc"],[0.5,"cup","salsa",1.0,"ss"],[0.5,"cup","shredded cheddar",1.0,"cd"],[6,"","flour tortillas",1.8,"ft"]],"steps":[{"t":"Start the rice, following the package.","use":[4],"min":18,"n":"Start rice"},{"t":"Brown the beef with the onion and chili powder. Drain the fat. It must reach 160°F inside.","use":[0,2,3],"min":8,"n":"Brown beef"},{"t":"Add the beans and mash some of them. Warm through.","use":[1],"min":4,"n":"Add beans"},{"t":"Fill tortillas with beef, rice, salsa and cheddar.","use":[5,6,7]},{"t":"Toast seam side down in a dry pan.","min":3,"n":"Toast burritos"}]},{"id":"shepherd-s-pie","name":"Shepherd's pie","time":55,"cat":"m","art":["#e0a848",["#7a4630","#f3dfc0","#ec9a35"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[1,"","onion, chopped",0.9,"on"],[3,"cups","frozen mixed vegetables",1.8,"mx"],[2,"tbsp","tomato paste",0.3,"tp"],[1,"cup","low-sodium broth",0.5,"bk"],[0.125,"cup","flour",0.03,"fl"],[2,"lb","potatoes",2.0,"po"],[0.5,"cup","milk",0.12,"mi"],[1,"tbsp","butter",0.15,"bu"]],"steps":[{"t":"Boil chopped potatoes until soft.","use":[6],"min":15,"n":"Boil potatoes"},{"t":"Brown the beef with the onion. Drain the fat. It must reach 160°F inside.","use":[0,1],"min":8,"n":"Brown beef"},{"t":"Stir in flour and tomato paste, then broth and mixed vegetables. Simmer.","use":[2,3,4,5],"min":6,"n":"Stir flour"},{"t":"Mash the potatoes with milk and butter.","use":[7,8]},{"t":"Spread the mash on the beef and bake at 400°F.","min":20,"n":"Bake"}]},{"id":"cabbage-roll-bowls","name":"Cabbage roll bowls","time":35,"cat":"m","art":["#c4512f",["#7a4630","#c3d98a","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[6,"cups","shredded cabbage",3.0,"cg"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[2,"tbsp","tomato paste",0.3,"tp"],[2,"tsp","paprika",0.2,"pk"],[1,"tbsp","vinegar",0.08,"vi"],[1,"cup","dry rice",0.5,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Brown the beef with the onion. Drain the fat. It must reach 160°F inside.","use":[0,2],"min":8,"n":"Brown beef"},{"t":"Add cabbage, tomatoes, tomato paste and paprika. Cover and cook.","use":[1,3,4,5],"min":15,"n":"Add cabbage"},{"t":"Stir in the vinegar.","use":[6]},{"t":"Serve over rice."}]},{"id":"pork-chops-with-apples","name":"Pork chops with apples","time":30,"cat":"m","art":["#e8c98f",["#d9a58a","#d8503a","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","boneless pork chops",5.0,"pc"],[2,"","apples",1.8,"ap"],[1,"","onion, chopped",0.9,"on"],[1,"tbsp","mustard",0.1,"ds"],[1,"tbsp","vinegar",0.08,"vi"],[2,"tbsp","oil",0.3,"ol"],[1,"lb","green beans, trimmed",2.5,"gn"]],"steps":[{"t":"Season the pork with salt and pepper.","use":[0]},{"t":"Cook the pork in half the oil, turning once. It must reach 145°F inside.","use":[5],"min":10,"n":"Cook pork"},{"t":"Rest the pork on a clean plate for at least three minutes.","min":3,"n":"Rest pork"},{"t":"Cook sliced apples and onion in the remaining oil.","use":[1,2],"min":7,"n":"Cook apples"},{"t":"Stir in mustard and vinegar.","use":[3,4]},{"t":"Steam the green beans and serve it all together.","use":[6],"min":5,"n":"Steam green"}]},{"id":"pork-fried-rice","name":"Pork fried rice","time":25,"cat":"m","art":["#f4e2ad",["#d9a58a","#ffd34d","#ec9a35"],"#3f7d35"],"ing":[[0.75,"lb","boneless pork chops",3.0,"pc"],[4,"cups","cold cooked rice",1.0,"cr"],[2,"","eggs",0.66,"eg"],[2,"cups","frozen mixed vegetables",1.2,"mx"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[2,"cloves","garlic, minced",0.14,"ga"],[3,"","green onions, sliced",0.6,"gr"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Cut the pork small and cook in half the oil. It must reach 145°F inside.","use":[0,7],"min":6,"n":"Cut pork"},{"t":"Scramble the eggs beside it until set.","use":[2],"min":2,"n":"Scramble eggs"},{"t":"Add garlic, mixed vegetables and the remaining oil.","use":[3,5],"min":4,"n":"Add garlic"},{"t":"Add the rice and press flat to crisp.","use":[1],"min":4,"n":"Add rice"},{"t":"Stir in soy sauce and green onions.","use":[4,6]}]},{"id":"slow-cooker-pulled-pork-sandwiches","name":"Slow cooker pulled pork sandwiches","time":495,"cat":"m","art":["#e8c98f",["#b06a48","#f3dfc0","#c3d98a"],"#3f7d35"],"ing":[[1.5,"lb","pork shoulder",4.5,"ps"],[0.75,"cup","barbecue sauce",1.2,"bq"],[1,"","onion, chopped",0.9,"on"],[2,"tsp","paprika",0.2,"pk"],[2,"tbsp","vinegar",0.16,"vi"],[4,"","whole wheat buns",1.6,"bn"],[3,"cups","shredded cabbage",1.5,"cg"]],"steps":[{"t":"Rub the pork with paprika and salt.","use":[0,3]},{"t":"Put onion, vinegar and pork in the slow cooker.","use":[2,4]},{"t":"Cook on low until it shreds easily. It must reach 145°F inside.","min":480,"n":"Slow cooker"},{"t":"Shred the pork and stir in the barbecue sauce.","use":[1]},{"t":"Serve on buns with crunchy cabbage.","use":[5,6]}]},{"id":"pork-and-green-bean-stir-fry","name":"Pork and green bean stir-fry","time":25,"cat":"m","art":["#f4e2ad",["#d9a58a","#4f9440","#d9a58a"],"#3f7d35"],"ing":[[1,"lb","boneless pork chops",4.0,"pc"],[1,"lb","green beans, trimmed",2.5,"gn"],[4,"cloves","garlic, minced",0.28,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[1,"tbsp","brown sugar",0.05,"su"],[1,"tbsp","cornstarch",0.06,"st"],[2,"tbsp","oil",0.3,"ol"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[8],"min":18,"n":"Start rice"},{"t":"Stir soy sauce, brown sugar and cornstarch with half a cup of water.","use":[4,5,6]},{"t":"Slice the pork thin and cook in half the oil. It must reach 145°F inside.","use":[0,7],"min":6,"n":"Slice pork"},{"t":"Cook green beans, garlic and ginger in the remaining oil.","use":[1,2,3],"min":6,"n":"Cook green"},{"t":"Return the pork, add the sauce and stir until thick.","min":2,"n":"Return pork"},{"t":"Serve over rice."}]},{"id":"smothered-pork-chops-and-mash","name":"Smothered pork chops and mash","time":45,"cat":"m","art":["#e0a848",["#d9a58a","#b99877","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","boneless pork chops",5.0,"pc"],[8,"oz","mushrooms, sliced",2.4,"mu"],[1,"","onion, chopped",0.9,"on"],[0.125,"cup","flour",0.03,"fl"],[1.5,"cups","low-sodium broth",0.75,"bk"],[2,"lb","potatoes",2.0,"po"],[0.5,"cup","milk",0.12,"mi"],[2,"tbsp","oil",0.3,"ol"],[1,"tsp","garlic powder",0.1,"gp"]],"steps":[{"t":"Boil chopped potatoes until soft.","use":[5],"min":15,"n":"Boil potatoes"},{"t":"Season the pork with garlic powder and brown in half the oil.","use":[0,7,8],"min":6,"n":"Season pork"},{"t":"Move the pork to a plate. Cook onion and mushrooms in the remaining oil.","use":[1,2],"min":7,"n":"Move pork"},{"t":"Stir in the flour, then the broth. Simmer until thick.","use":[3,4],"min":3,"n":"Stir flour"},{"t":"Return the pork to the gravy. It must reach 145°F inside.","min":6,"n":"Return pork"},{"t":"Mash the potatoes with milk and serve.","use":[6]}]},{"id":"sloppy-joes-with-carrots","name":"Sloppy joes with carrots","time":30,"cat":"m","art":["#e8c98f",["#7a4630","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[3,"tbsp","tomato paste",0.45,"tp"],[1,"tbsp","brown sugar",0.05,"su"],[1,"tbsp","vinegar",0.08,"vi"],[1,"tbsp","mustard",0.1,"ds"],[4,"","whole wheat buns",1.6,"bn"],[4,"","carrots",0.8,"ca"]],"steps":[{"t":"Brown the beef with the onion and pepper. Drain the fat. It must reach 160°F inside.","use":[0,1,2],"min":9,"n":"Brown beef"},{"t":"Stir in tomato paste, brown sugar, vinegar, mustard and a cup of water.","use":[3,4,5,6]},{"t":"Simmer until thick.","min":10,"n":"Simmer"},{"t":"Serve on buns with carrot sticks.","use":[7,8]}]},{"id":"turkey-taco-lettuce-cups","name":"Turkey taco lettuce cups","time":25,"cat":"t","art":["#e8c98f",["#b9835a","#f3dfc0","#2a1a18"],"#3f7d35"],"ing":[[1.25,"lb","ground turkey",5.62,"gt"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[1,"","onion, chopped",0.9,"on"],[1,"can","black beans, drained",0.9,"bb"],[1,"head","romaine lettuce",2.0,"rm"],[2,"","tomatoes",1.4,"to"],[1,"","avocado",1.1,"av"],[1,"","lime",0.5,"li"]],"steps":[{"t":"Brown the turkey with the onion, chili powder and cumin. It must reach 165°F inside.","use":[0,1,2,3],"min":9,"n":"Brown turkey"},{"t":"Stir in the beans and warm through.","use":[4],"min":3,"n":"Stir beans"},{"t":"Chop the tomatoes and avocado. Squeeze lime over them.","use":[6,7,8]},{"t":"Spoon the turkey into romaine leaves and add the topping.","use":[5]}]},{"id":"turkey-meatballs-and-spaghetti","name":"Turkey meatballs and spaghetti","time":45,"cat":"t","art":["#c4512f",["#b9835a","#ffd34d","#c4392a"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[2,"slices","whole wheat bread",0.3,"bs"],[1,"","egg",0.33,"eg"],[2,"cloves","garlic, minced",0.14,"ga"],[2,"tsp","Italian seasoning",0.2,"is"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[10,"oz","pasta",1.0,"pa"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Crumble the bread. Mix with turkey, egg, garlic and half the Italian seasoning.","use":[0,1,2,3,4]},{"t":"Roll into 20 balls, set on an oiled pan and wash your hands.","use":[7]},{"t":"Bake the meatballs. It must reach 165°F inside.","min":16,"n":"Bake meatballs"},{"t":"Simmer crushed tomatoes, oil and the remaining Italian seasoning.","use":[5],"min":12,"n":"Simmer crushed"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[6],"min":10,"n":"Cook pasta"},{"t":"Toss the pasta with sauce and meatballs."}]},{"id":"turkey-burgers-and-sweet-potato-fries","name":"Turkey burgers and sweet potato fries","time":45,"cat":"t","art":["#e8c98f",["#b9835a","#6fae45","#d9432f"],"#3f7d35"],"ing":[[1.25,"lb","ground turkey",5.62,"gt"],[1,"tsp","garlic powder",0.1,"gp"],[1,"tbsp","mustard",0.1,"ds"],[4,"","whole wheat buns",1.6,"bn"],[0.5,"head","romaine lettuce",1.0,"rm"],[1,"","tomato",0.7,"to"],[1.5,"lb","sweet potatoes",1.95,"sw"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Cut the sweet potatoes into sticks. Toss with oil and salt. Bake, turning once.","use":[6,7],"min":28,"n":"Cut sweet"},{"t":"Mix turkey, garlic powder and mustard. Shape four patties and wash your hands.","use":[0,1,2]},{"t":"Pan-cook the patties, turning once. It must reach 165°F inside.","min":11,"n":"Pan-cook patties"},{"t":"Serve on buns with romaine and sliced tomato.","use":[3,4,5]}]},{"id":"turkey-zucchini-skillet","name":"Turkey zucchini skillet","time":25,"cat":"t","art":["#c4512f",["#b9835a","#6fa045","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[3,"","zucchini",3.0,"zu"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[2,"tsp","Italian seasoning",0.2,"is"],[3,"cloves","garlic, minced",0.21,"ga"],[0.33,"cup","grated parmesan",0.86,"pm"],[1,"tbsp","oil",0.15,"ol"],[1,"cup","dry rice",0.5,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[8],"min":18,"n":"Start rice"},{"t":"Brown the turkey with the onion in oil. It must reach 165°F inside.","use":[0,2,7],"min":8,"n":"Brown turkey"},{"t":"Add garlic, zucchini, tomatoes and Italian seasoning.","use":[1,3,4,5],"min":8,"n":"Add garlic"},{"t":"Sprinkle with parmesan and serve over rice.","use":[6]}]},{"id":"turkey-meatloaf-and-green-beans","name":"Turkey meatloaf and green beans","time":60,"cat":"t","art":["#e8c98f",["#b9835a","#ffd34d","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","ground turkey",5.62,"gt"],[0.5,"cup","rolled oats",0.17,"oa"],[1,"","egg",0.33,"eg"],[0.5,"","onion, chopped",0.45,"on"],[3,"tbsp","tomato paste",0.45,"tp"],[1,"tbsp","mustard",0.1,"ds"],[1,"lb","green beans, trimmed",2.5,"gn"],[1.5,"lb","potatoes",1.5,"po"]],"steps":[{"t":"Heat the oven to 375°F.","min":12,"n":"Preheat"},{"t":"Mix turkey, oats, egg, chopped onion, mustard, salt and half the tomato paste.","use":[0,1,2,3,4,5]},{"t":"Shape a loaf on a lined pan and spread the remaining tomato paste on top."},{"t":"Bake the loaf. It must reach 165°F inside.","min":45,"n":"Bake loaf"},{"t":"Boil chopped potatoes until soft.","use":[7],"min":15,"n":"Boil potatoes"},{"t":"Steam the green beans.","use":[6],"min":5,"n":"Steam green"},{"t":"Rest the loaf, then slice.","min":5,"n":"Rest loaf"}]},{"id":"turkey-sweet-potato-skillet","name":"Turkey sweet potato skillet","time":35,"cat":"t","art":["#e8c98f",["#b9835a","#e87f35","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[1.25,"lb","sweet potatoes",1.62,"sw"],[1,"","onion, chopped",0.9,"on"],[1,"can","black beans, drained",0.9,"bb"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[1,"tbsp","oil",0.15,"ol"],[4,"oz","spinach",1.8,"sp"]],"steps":[{"t":"Cook diced sweet potatoes in oil with a splash of water, covered.","use":[1,6],"min":10,"n":"Cook sweet"},{"t":"Add the turkey, onion, chili powder and cumin. It must reach 165°F inside.","use":[0,2,4,5],"min":9,"n":"Add turkey"},{"t":"Stir in the beans and spinach until wilted.","use":[3,7],"min":3,"n":"Stir beans"}]},{"id":"turkey-sloppy-joe-pitas","name":"Turkey sloppy joe pitas","time":25,"cat":"t","art":["#c4512f",["#b9835a","#d8402a","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[1,"","bell pepper",1.2,"bp"],[1,"","onion, chopped",0.9,"on"],[1.5,"cups","marinara sauce",1.65,"ms"],[1,"tbsp","chili powder",0.2,"cp"],[4,"","pitas",2.0,"pi"],[2,"cups","shredded cabbage",1.0,"cg"]],"steps":[{"t":"Brown the turkey with the onion and pepper. It must reach 165°F inside.","use":[0,1,2],"min":9,"n":"Brown turkey"},{"t":"Add marinara and chili powder. Simmer.","use":[3,4],"min":8,"n":"Add marinara"},{"t":"Spoon into pitas with crunchy cabbage.","use":[5,6]}]},{"id":"turkey-egg-roll-bowls","name":"Turkey egg roll bowls","time":20,"cat":"t","art":["#f4e2ad",["#b9835a","#c3d98a","#ec7b25"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[8,"cups","shredded cabbage",4.0,"cg"],[2,"","carrots",0.4,"ca"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[1,"tbsp","grated ginger",0.3,"gi"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","vinegar",0.08,"vi"],[3,"","green onions, sliced",0.6,"gr"],[1.25,"cups","dry rice",0.62,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[8],"min":18,"n":"Start rice"},{"t":"Brown the turkey. It must reach 165°F inside.","use":[0],"min":8,"n":"Brown turkey"},{"t":"Add garlic and ginger for one minute.","use":[4,5],"min":1,"n":"Add garlic"},{"t":"Add cabbage, carrots and soy sauce. Cook until just soft.","use":[1,2,3],"min":5,"n":"Add cabbage"},{"t":"Stir in the vinegar. Serve over rice with green onions.","use":[6,7]}]},{"id":"turkey-stuffed-zucchini","name":"Turkey stuffed zucchini","time":45,"cat":"t","art":["#c4512f",["#b9835a","#6fa045","#f3dfc0"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[4,"","zucchini",4.0,"zu"],[0.5,"","onion, chopped",0.45,"on"],[1,"cup","marinara sauce",1.1,"ms"],[1,"tsp","Italian seasoning",0.1,"is"],[0.75,"cup","shredded mozzarella",1.5,"mz"],[1,"cup","dry couscous",1.2,"cs"]],"steps":[{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Halve the zucchini and scoop out the middle. Bake cut side up.","use":[1],"min":12,"n":"Halve zucchini"},{"t":"Brown the turkey with the onion and Italian seasoning. It must reach 165°F inside.","use":[0,2,4],"min":8,"n":"Brown turkey"},{"t":"Stir in the marinara. Fill the zucchini and top with mozzarella.","use":[3,5]},{"t":"Bake until bubbling.","min":12,"n":"Baking"},{"t":"Pour a cup of boiling water over the couscous, cover, then serve.","use":[6],"min":5,"n":"Couscous"}]},{"id":"sausage-peppers-and-rice","name":"Sausage, peppers and rice","time":35,"cat":"t","art":["#c4512f",["#a8482e","#d8402a","#f3dfc0"],"#3f7d35"],"ing":[[1,"pack","fully cooked turkey sausage, sliced",4.0,"sg"],[2,"","bell peppers",2.4,"bp"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[1.25,"cups","dry rice",0.62,"rc"],[2,"cups","low-sodium broth",1.0,"bk"],[1,"tsp","paprika",0.1,"pk"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Brown the sausage in oil.","use":[0,7],"min":5,"n":"Brown sausage"},{"t":"Add peppers and onion.","use":[1,2],"min":5,"n":"Add peppers"},{"t":"Stir in rice, tomatoes, broth and paprika.","use":[3,4,5,6]},{"t":"Cover and simmer until the rice is tender.","min":20,"n":"Simmer"}]},{"id":"sheet-pan-sausage-and-vegetables","name":"Sheet-pan sausage and vegetables","time":40,"cat":"t","art":["#e8c98f",["#a8482e","#f0d588","#3f7d35"],"#3f7d35"],"ing":[[1,"pack","fully cooked turkey sausage, sliced",4.0,"sg"],[1.25,"lb","potatoes",1.25,"po"],[1,"head","broccoli, in florets",2.0,"bc"],[1,"","bell pepper",1.2,"bp"],[2,"tbsp","oil",0.3,"ol"],[1,"tsp","Italian seasoning",0.1,"is"],[2,"tbsp","mustard",0.2,"ds"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Toss diced potatoes with half the oil and the Italian seasoning. Roast.","use":[1,4,5],"min":15,"n":"Toss potatoes"},{"t":"Add sausage, broccoli, pepper and the remaining oil. Roast.","use":[0,2,3],"min":16,"n":"Add sausage"},{"t":"Serve with mustard.","use":[6]}]},{"id":"sausage-and-cabbage-skillet","name":"Sausage and cabbage skillet","time":30,"cat":"t","art":["#e8c98f",["#a8482e","#c3d98a","#f3dfc0"],"#3f7d35"],"ing":[[1,"pack","fully cooked turkey sausage, sliced",4.0,"sg"],[8,"cups","shredded cabbage",4.0,"cg"],[1,"","onion, chopped",0.9,"on"],[1,"","apple",0.9,"ap"],[2,"tbsp","vinegar",0.16,"vi"],[1,"tbsp","mustard",0.1,"ds"],[1,"tbsp","oil",0.15,"ol"],[1,"lb","potatoes",1.0,"po"]],"steps":[{"t":"Boil diced potatoes until just soft.","use":[7],"min":10,"n":"Boil potatoes"},{"t":"Brown the sausage in oil.","use":[0,6],"min":5,"n":"Brown sausage"},{"t":"Add onion, cabbage and sliced apple. Cook until soft.","use":[1,2,3],"min":10,"n":"Add onion"},{"t":"Stir in the potatoes, vinegar and mustard.","use":[4,5]}]},{"id":"red-beans-sausage-and-rice","name":"Red beans, sausage and rice","time":40,"cat":"t","art":["#f4e2ad",["#a8482e","#8a2a20","#f3dfc0"],"#3f7d35"],"ing":[[1,"pack","fully cooked turkey sausage, sliced",4.0,"sg"],[2,"cans","kidney beans, drained",1.8,"kb"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[2,"stalks","celery",0.5,"ce"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"tsp","paprika",0.2,"pk"],[1.5,"cups","dry rice",0.75,"rc"],[1,"cup","low-sodium broth",0.5,"bk"],[1,"tbsp","hot sauce",0.12,"hs"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Brown the sausage, onion, pepper and celery.","use":[0,2,3,4],"min":8,"n":"Brown sausage"},{"t":"Add garlic and paprika for one minute.","use":[5,6],"min":1,"n":"Add garlic"},{"t":"Add beans and broth. Mash some beans and simmer.","use":[1,8],"min":15,"n":"Add beans"},{"t":"Serve over rice with hot sauce.","use":[9]}]},{"id":"turkey-lasagna-skillet","name":"Turkey lasagna skillet","time":35,"cat":"t","art":["#c4512f",["#b9835a","#c4392a","#ffffff"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[8,"oz","pasta",0.8,"pa"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1.5,"cups","water",0.0,"wa"],[2,"tsp","Italian seasoning",0.2,"is"],[2,"cloves","garlic, minced",0.14,"ga"],[1,"cup","cottage cheese",1.4,"cc"],[0.75,"cup","shredded mozzarella",1.5,"mz"],[4,"oz","spinach",1.8,"sp"]],"steps":[{"t":"Brown the turkey. It must reach 165°F inside.","use":[0],"min":8,"n":"Brown turkey"},{"t":"Add garlic, Italian seasoning, crushed tomatoes, water and dry pasta.","use":[1,2,3,4,5]},{"t":"Cover and simmer, stirring often, until the pasta is tender.","min":14,"n":"Simmer"},{"t":"Stir in the spinach.","use":[8]},{"t":"Dot with cottage cheese and mozzarella. Cover to melt.","use":[6,7],"min":4,"n":"Melt cheese"}]},{"id":"turkey-gyro-bowls","name":"Turkey gyro bowls","time":30,"cat":"t","art":["#f4e2ad",["#b9835a","#f7d64a","#8fc46a"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[2,"tsp","oregano",0.2,"or"],[2,"cloves","garlic, minced",0.14,"ga"],[1,"","lemon",0.7,"lm"],[1.25,"cups","dry rice",0.62,"rc"],[1,"","cucumber",0.9,"C2"],[2,"","tomatoes",1.4,"to"],[0.75,"cup","plain Greek yogurt",1.05,"gy"],[0.25,"cup","crumbled feta",0.75,"fe"]],"steps":[{"t":"Start the rice, following the package.","use":[4],"min":18,"n":"Start rice"},{"t":"Brown the turkey with garlic and oregano. It must reach 165°F inside.","use":[0,1,2],"min":9,"n":"Brown turkey"},{"t":"Stir half the lemon juice into the yogurt with a pinch of salt.","use":[3,7]},{"t":"Chop the cucumber and tomatoes.","use":[5,6]},{"t":"Build bowls with rice, turkey, vegetables, feta and yogurt. Finish with lemon.","use":[8]}]},{"id":"blackened-tilapia-tacos","name":"Blackened tilapia tacos","time":25,"cat":"f","art":["#e8c98f",["#f4ead6","#c3d98a","#8fc447"],"#3f7d35"],"ing":[[1.25,"lb","tilapia fillets",6.25,"ti"],[2,"tsp","paprika",0.2,"pk"],[0.5,"tbsp","chili powder",0.1,"cp"],[1,"tsp","garlic powder",0.1,"gp"],[1,"tbsp","oil",0.15,"ol"],[8,"","corn tortillas",1.0,"tt"],[3,"cups","shredded cabbage",1.5,"cg"],[1,"","lime",0.5,"li"],[0.5,"cup","plain Greek yogurt",0.7,"gy"]],"steps":[{"t":"Pat the tilapia dry. Coat with paprika, chili powder and garlic powder.","use":[0,1,2,3]},{"t":"Cook the fish in oil, turning once. It must reach 145°F inside.","use":[4],"min":7,"n":"Cook fish"},{"t":"Toss the cabbage with half the lime and a pinch of salt.","use":[6,7]},{"t":"Stir the remaining lime into the yogurt.","use":[8]},{"t":"Flake the fish into warm tortillas with cabbage and yogurt.","use":[5]}]},{"id":"lemon-garlic-tilapia-and-rice","name":"Lemon garlic tilapia and rice","time":30,"cat":"f","art":["#f4e2ad",["#f4ead6","#f7d64a","#4f9440"],"#3f7d35"],"ing":[[1.25,"lb","tilapia fillets",6.25,"ti"],[1,"","lemon",0.7,"lm"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"tbsp","butter",0.3,"bu"],[1.25,"cups","dry rice",0.62,"rc"],[1,"lb","green beans, trimmed",2.5,"gn"]],"steps":[{"t":"Start the rice, following the package.","use":[4],"min":18,"n":"Start rice"},{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Lay the tilapia in a dish with butter, garlic and lemon slices.","use":[0,1,2,3]},{"t":"Bake the fish until it flakes. It must reach 145°F inside.","min":13,"n":"Bake fish"},{"t":"Steam the green beans.","use":[5],"min":5,"n":"Steam green"},{"t":"Serve with the rice."}]},{"id":"tilapia-in-tomato-sauce","name":"Tilapia in tomato sauce","time":30,"cat":"f","art":["#c4512f",["#f4ead6","#c4392a","#f3dfc0"],"#3f7d35"],"ing":[[1.25,"lb","tilapia fillets",6.25,"ti"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"tbsp","oil",0.15,"ol"],[1,"cup","dry couscous",1.2,"cs"],[4,"oz","spinach",1.8,"sp"]],"steps":[{"t":"Cook the onion in oil.","use":[2,5],"min":5,"n":"Cook onion"},{"t":"Add garlic, crushed tomatoes and Italian seasoning. Simmer.","use":[1,3,4],"min":10,"n":"Add garlic"},{"t":"Nestle in the tilapia and cover. It must reach 145°F inside.","use":[0],"min":8,"n":"Nestle tilapia"},{"t":"Pour a cup of boiling water over the couscous. Cover.","use":[6],"min":5,"n":"Couscous"},{"t":"Stir the spinach into the sauce and serve over the couscous.","use":[7]}]},{"id":"oven-fish-sticks-and-peas","name":"Oven fish sticks and peas","time":35,"cat":"f","art":["#e8c98f",["#f4ead6","#ffd34d","#f0d588"],"#3f7d35"],"ing":[[1.25,"lb","tilapia fillets",6.25,"ti"],[4,"slices","whole wheat bread",0.6,"bs"],[1,"","egg",0.33,"eg"],[1,"tsp","paprika",0.1,"pk"],[2,"tbsp","oil",0.3,"ol"],[1.5,"lb","potatoes",1.5,"po"],[2,"cups","frozen peas",1.4,"pe"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Cut the potatoes into wedges. Toss with half the oil and bake.","use":[4,5],"min":20,"n":"Cut potatoes"},{"t":"Crumble the bread with paprika. Cut the tilapia into strips.","use":[0,1,3]},{"t":"Dip the fish in beaten egg, then crumbs. Drizzle with the remaining oil.","use":[2]},{"t":"Add the fish to the oven. It must reach 145°F inside.","min":13,"n":"Add fish"},{"t":"Warm the peas and serve.","use":[6],"min":3,"n":"Warm peas"}]},{"id":"coconut-curry-fish","name":"Coconut curry fish","time":30,"cat":"f","art":["#f4e2ad",["#f4ead6","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1.25,"lb","tilapia fillets",6.25,"ti"],[1,"can","light coconut milk",2.0,"cm"],[1.5,"tbsp","curry powder",0.52,"cy"],[1,"","onion, chopped",0.9,"on"],[1,"tbsp","grated ginger",0.3,"gi"],[1,"","bell pepper",1.2,"bp"],[1,"","lime",0.5,"li"],[1.25,"cups","dry rice",0.62,"rc"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Start the rice, following the package.","use":[7],"min":18,"n":"Start rice"},{"t":"Cook the onion, pepper and ginger in oil.","use":[3,4,5,8],"min":6,"n":"Cook onion"},{"t":"Add curry powder and coconut milk. Simmer.","use":[1,2],"min":5,"n":"Add curry"},{"t":"Add chunks of tilapia and cover. It must reach 145°F inside.","use":[0],"min":7,"n":"Add tilapia"},{"t":"Squeeze in the lime. Serve over rice.","use":[6]}]},{"id":"shrimp-fried-rice","name":"Shrimp fried rice","time":20,"cat":"f","art":["#f4e2ad",["#f59a7a","#ffd34d","#ec9a35"],"#3f7d35"],"ing":[[0.75,"lb","frozen peeled shrimp",5.62,"sh"],[4,"cups","cold cooked rice",1.0,"cr"],[2,"","eggs",0.66,"eg"],[2,"cups","frozen mixed vegetables",1.2,"mx"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[2,"cloves","garlic, minced",0.14,"ga"],[3,"","green onions, sliced",0.6,"gr"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Thaw the shrimp in cold water and pat dry.","use":[0],"min":10,"n":"Thaw shrimp"},{"t":"Cook the shrimp in half the oil until pink and firm. Move to a plate.","use":[7],"min":3,"n":"Cook shrimp"},{"t":"Scramble the eggs until set.","use":[2],"min":2,"n":"Scramble eggs"},{"t":"Add the remaining oil, garlic, mixed vegetables and rice. Fry on high.","use":[1,3,5],"min":6,"n":"Add remaining"},{"t":"Return the shrimp with soy sauce and green onions.","use":[4,6]}]},{"id":"garlic-shrimp-pasta","name":"Garlic shrimp pasta","time":25,"cat":"f","art":["#f0cf7a",["#f59a7a","#f7d64a","#3f7d35"],"#3f7d35"],"ing":[[1,"lb","frozen peeled shrimp",7.5,"sh"],[10,"oz","pasta",1.0,"pa"],[5,"cloves","garlic, minced",0.35,"ga"],[2,"tbsp","oil",0.3,"ol"],[1,"tbsp","butter",0.15,"bu"],[1,"","lemon",0.7,"lm"],[5,"oz","spinach",2.25,"sp"]],"steps":[{"t":"Thaw the shrimp in cold water and pat dry.","use":[0],"min":10,"n":"Thaw shrimp"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Cook the shrimp in oil until pink and firm.","use":[3],"min":4,"n":"Cook shrimp"},{"t":"Add garlic and butter for one minute.","use":[2,4],"min":1,"n":"Add garlic"},{"t":"Toss with pasta, spinach, lemon and a splash of pasta water.","use":[5,6]}]},{"id":"shrimp-taco-bowls","name":"Shrimp taco bowls","time":25,"cat":"f","art":["#f4e2ad",["#f59a7a","#2a1a18","#c3d98a"],"#3f7d35"],"ing":[[1,"lb","frozen peeled shrimp",7.5,"sh"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tbsp","oil",0.15,"ol"],[1.25,"cups","dry rice",0.62,"rc"],[1,"can","black beans, drained",0.9,"bb"],[3,"cups","shredded cabbage",1.5,"cg"],[1,"","lime",0.5,"li"],[0.75,"cup","salsa",1.5,"ss"]],"steps":[{"t":"Start the rice, following the package.","use":[3],"min":18,"n":"Start rice"},{"t":"Thaw the shrimp in cold water and pat dry.","use":[0],"min":10,"n":"Thaw shrimp"},{"t":"Coat with chili powder and cook in oil until pink and firm.","use":[1,2],"min":4,"n":"Coat chili"},{"t":"Warm the beans.","use":[4],"min":3,"n":"Warm beans"},{"t":"Toss the cabbage with lime.","use":[5,6]},{"t":"Serve it all over rice with salsa.","use":[7]}]},{"id":"salmon-patties-and-slaw","name":"Salmon patties and slaw","time":30,"cat":"f","art":["#e8c98f",["#ef8f6b","#ffd34d","#59a03d"],"#3f7d35"],"ing":[[2,"cans","salmon",7.0,"sa"],[2,"slices","whole wheat bread",0.3,"bs"],[2,"","eggs",0.66,"eg"],[3,"","green onions, sliced",0.6,"gr"],[1,"tbsp","mustard",0.1,"ds"],[2,"tbsp","oil",0.3,"ol"],[4,"cups","shredded cabbage",2.0,"cg"],[2,"tbsp","vinegar",0.16,"vi"],[2,"tbsp","mayo",0.24,"my"]],"steps":[{"t":"Drain the salmon. Crumble the bread.","use":[0,1]},{"t":"Mix salmon, bread, eggs, mustard and green onions. Shape eight patties.","use":[2,3,4]},{"t":"Cook the patties in oil until golden and set through, turning once.","use":[5],"min":8,"n":"Cook patties"},{"t":"Toss the cabbage with vinegar and mayo.","use":[6,7,8]},{"t":"Serve the patties with the slaw."}]},{"id":"salmon-rice-bowls","name":"Salmon rice bowls","time":25,"cat":"f","art":["#f4e2ad",["#ef8f6b","#8fc46a","#ec7b25"],"#3f7d35"],"ing":[[2,"cans","salmon",7.0,"sa"],[1.5,"cups","dry rice",0.75,"rc"],[1,"","cucumber",0.9,"C2"],[2,"","carrots",0.4,"ca"],[2,"tbsp","low-sodium soy sauce",0.26,"so"],[1,"tbsp","vinegar",0.08,"vi"],[2,"tbsp","mayo",0.24,"my"],[1,"tbsp","hot sauce",0.12,"hs"],[3,"","green onions, sliced",0.6,"gr"]],"steps":[{"t":"Start the rice, following the package.","use":[1],"min":18,"n":"Start rice"},{"t":"Drain and flake the salmon.","use":[0]},{"t":"Mix the mayo and hot sauce.","use":[6,7]},{"t":"Slice the cucumber and carrots.","use":[2,3]},{"t":"Season the rice with vinegar.","use":[5]},{"t":"Top with salmon, vegetables, soy sauce, spicy mayo and green onions.","use":[4,8]}]},{"id":"tuna-noodle-bake","name":"Tuna noodle bake","time":45,"cat":"f","art":["#f0cf7a",["#e2b48c","#b99877","#6fb545"],"#3f7d35"],"ing":[[3,"cans","tuna, drained",3.6,"tu"],[8,"oz","egg noodles",1.28,"no"],[6,"oz","mushrooms, sliced",1.8,"mu"],[1,"cup","frozen peas",0.7,"pe"],[0.25,"cup","flour",0.05,"fl"],[2,"cups","milk",0.5,"mi"],[2,"tbsp","butter",0.3,"bu"],[1,"cup","shredded cheddar",2.0,"cd"],[0.5,"","onion, chopped",0.45,"on"]],"steps":[{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Boil the egg noodles until just tender, then drain.","use":[1],"min":7,"n":"Boil egg"},{"t":"Cook onion and mushrooms in the butter.","use":[2,6,8],"min":6,"n":"Cook onion"},{"t":"Stir in flour, then slowly add milk. Simmer until thick.","use":[4,5],"min":4,"n":"Stir flour"},{"t":"Fold in noodles, tuna, peas and half the cheddar.","use":[0,3,7]},{"t":"Top with the remaining cheddar and bake.","min":18,"n":"Bake"}]},{"id":"tuna-melts-and-tomato-salad","name":"Tuna melts and tomato salad","time":15,"cat":"f","art":["#e8c98f",["#e2b48c","#ffffff","#9cc46a"],"#3f7d35"],"ing":[[3,"cans","tuna, drained",3.6,"tu"],[2,"tbsp","mayo",0.24,"my"],[0.25,"cup","plain Greek yogurt",0.35,"gy"],[2,"stalks","celery",0.5,"ce"],[8,"slices","whole wheat bread",1.2,"bs"],[1,"cup","shredded cheddar",2.0,"cd"],[3,"","tomatoes",2.1,"to"],[1,"","cucumber",0.9,"C2"],[1,"tbsp","vinegar",0.08,"vi"]],"steps":[{"t":"Mix the tuna with mayo, yogurt and chopped celery.","use":[0,1,2,3]},{"t":"Spread on four slices of bread. Add cheddar and the other slices.","use":[4,5]},{"t":"Toast in a dry pan until melted, turning once.","min":7,"n":"Toast"},{"t":"Chop the tomatoes and cucumber. Toss with vinegar and salt.","use":[6,7,8]}]},{"id":"tuna-stuffed-avocados","name":"Tuna stuffed avocados","time":15,"cat":"f","art":["#e8c98f",["#e2b48c","#a5c25a","#e3b768"],"#3f7d35"],"ing":[[3,"cans","tuna, drained",3.6,"tu"],[3,"","avocados",3.3,"av"],[1,"can","chickpeas, drained",1.0,"ch"],[0.25,"","red onion",0.25,"ro"],[1,"","lemon",0.7,"lm"],[1,"tbsp","oil",0.15,"ol"],[2,"","tomatoes",1.4,"to"]],"steps":[{"t":"Drain the tuna and chickpeas.","use":[0,2]},{"t":"Mix tuna, chickpeas, chopped tomatoes, red onion, lemon and oil.","use":[3,4,5,6]},{"t":"Halve the avocados and pile the salad on top.","use":[1]}]},{"id":"mediterranean-tuna-couscous","name":"Mediterranean tuna couscous","time":20,"cat":"f","art":["#f4e2ad",["#e2b48c","#8fc46a","#d9432f"],"#3f7d35"],"ing":[[3,"cans","tuna, drained",3.6,"tu"],[1.25,"cups","dry couscous",1.5,"cs"],[1,"","cucumber",0.9,"C2"],[2,"","tomatoes",1.4,"to"],[0.5,"","red onion",0.5,"ro"],[0.33,"cup","crumbled feta",0.99,"fe"],[1,"","lemon",0.7,"lm"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Pour a cup and a quarter of boiling water over the couscous. Cover.","use":[1],"min":5,"n":"Couscous"},{"t":"Chop the cucumber, tomatoes and red onion.","use":[2,3,4]},{"t":"Fluff the couscous with lemon and oil.","use":[6,7]},{"t":"Fold in tuna, vegetables and feta.","use":[0,5]}]},{"id":"chickpea-coconut-curry","name":"Chickpea coconut curry","time":30,"cat":"v","art":["#c4512f",["#e3b768","#d9432f","#f3dfc0"],"#3f7d35"],"ing":[[2,"cans","chickpeas, drained",2.0,"ch"],[1,"can","light coconut milk",2.0,"cm"],[1,"can","diced tomatoes",1.1,"dt"],[1,"","onion, chopped",0.9,"on"],[2,"tbsp","curry powder",0.7,"cy"],[3,"cloves","garlic, minced",0.21,"ga"],[5,"oz","spinach",2.25,"sp"],[1,"tbsp","oil",0.15,"ol"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[8],"min":18,"n":"Start rice"},{"t":"Cook the onion in oil.","use":[3,7],"min":6,"n":"Cook onion"},{"t":"Add garlic and curry powder for one minute.","use":[4,5],"min":1,"n":"Add garlic"},{"t":"Add chickpeas, tomatoes and coconut milk. Simmer.","use":[0,1,2],"min":15,"n":"Add chickpeas"},{"t":"Stir in the spinach. Serve over rice.","use":[6]}]},{"id":"red-lentil-dal","name":"Red lentil dal","time":35,"cat":"v","art":["#c4512f",["#ec8a3a","#f3dfc0","#d9432f"],"#3f7d35"],"ing":[[1.5,"cups","dry red lentils",1.95,"rl"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[2,"tsp","cumin",0.2,"cu"],[1,"tbsp","curry powder",0.35,"cy"],[1,"can","diced tomatoes",1.1,"dt"],[4,"cups","water",0.0,"wa"],[2,"tbsp","oil",0.3,"ol"],[1.25,"cups","dry rice",0.62,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[9],"min":18,"n":"Start rice"},{"t":"Cook the onion in oil.","use":[1,8],"min":6,"n":"Cook onion"},{"t":"Add garlic, ginger, cumin and curry powder for one minute.","use":[2,3,4,5],"min":1,"n":"Add garlic"},{"t":"Add lentils, tomatoes and water. Simmer, stirring now and then.","use":[0,6,7],"min":20,"n":"Add lentils"},{"t":"Salt to taste and serve over rice."}]},{"id":"black-bean-burgers","name":"Black bean burgers","time":30,"cat":"v","art":["#e8c98f",["#2a1a18","#ffd34d","#f3dfc0"],"#3f7d35"],"ing":[[2,"cans","black beans, drained",1.8,"bb"],[0.5,"cup","rolled oats",0.17,"oa"],[1,"","egg",0.33,"eg"],[0.5,"","onion, chopped",0.45,"on"],[1,"tsp","cumin",0.1,"cu"],[1,"tsp","garlic powder",0.1,"gp"],[4,"","whole wheat buns",1.6,"bn"],[2,"tbsp","oil",0.3,"ol"],[0.5,"head","romaine lettuce",1.0,"rm"],[1,"","tomato",0.7,"to"]],"steps":[{"t":"Drain the beans, pat dry and mash.","use":[0]},{"t":"Mix in oats, egg, chopped onion, cumin and garlic powder. Rest.","use":[1,2,3,4,5],"min":5,"n":"Rest"},{"t":"Shape four patties. Cook in oil until firm and hot through, turning once.","use":[7],"min":11,"n":"Cook patties"},{"t":"Serve on buns with romaine and tomato.","use":[6,8,9]}]},{"id":"sweet-potato-black-bean-tacos","name":"Sweet potato black bean tacos","time":40,"cat":"v","art":["#e8c98f",["#e87f35","#2a1a18","#c3d98a"],"#3f7d35"],"ing":[[1.5,"lb","sweet potatoes",1.95,"sw"],[1,"can","black beans, drained",0.9,"bb"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tbsp","oil",0.15,"ol"],[8,"","corn tortillas",1.0,"tt"],[2,"cups","shredded cabbage",1.0,"cg"],[1,"","lime",0.5,"li"],[0.5,"cup","plain Greek yogurt",0.7,"gy"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Dice the sweet potatoes. Toss with oil and chili powder. Roast.","use":[0,2,3],"min":25,"n":"Dice sweet"},{"t":"Warm the beans.","use":[1],"min":3,"n":"Warm beans"},{"t":"Toss the cabbage with lime.","use":[5,6]},{"t":"Fill tortillas with sweet potatoes, beans, cabbage and yogurt.","use":[4,7]}]},{"id":"spinach-and-chickpea-pasta","name":"Spinach and chickpea pasta","time":25,"cat":"v","art":["#f0cf7a",["#e3b768","#3f7d35","#fff3d6"],"#3f7d35"],"ing":[[12,"oz","pasta",1.2,"pa"],[1,"can","chickpeas, drained",1.0,"ch"],[6,"oz","spinach",2.7,"sp"],[4,"cloves","garlic, minced",0.28,"ga"],[3,"tbsp","oil",0.45,"ol"],[0.33,"cup","grated parmesan",0.86,"pm"],[1,"","lemon",0.7,"lm"]],"steps":[{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[0],"min":10,"n":"Cook pasta"},{"t":"Cook garlic and chickpeas in oil until golden.","use":[1,3,4],"min":5,"n":"Cook garlic"},{"t":"Add the spinach until wilted.","use":[2],"min":2,"n":"Add spinach"},{"t":"Toss with pasta, lemon, parmesan and a splash of pasta water.","use":[5,6]}]},{"id":"pasta-e-fagioli-skillet","name":"Pasta e fagioli skillet","time":30,"cat":"v","art":["#c4512f",["#f8efd9","#f3dfc0","#ec7b25"],"#3f7d35"],"ing":[[8,"oz","pasta",0.8,"pa"],[2,"cans","white beans, drained",2.0,"wb"],[1,"","onion, chopped",0.9,"on"],[2,"","carrots",0.4,"ca"],[2,"stalks","celery",0.5,"ce"],[1,"can","diced tomatoes",1.1,"dt"],[2,"cups","low-sodium broth",1.0,"bk"],[1,"tsp","Italian seasoning",0.1,"is"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook onion, carrots and celery in oil.","use":[2,3,4,9],"min":8,"n":"Cook onion"},{"t":"Add garlic and Italian seasoning for one minute.","use":[7,8],"min":1,"n":"Add garlic"},{"t":"Add beans, tomatoes, broth and dry pasta.","use":[0,1,5,6]},{"t":"Simmer, stirring often, until the pasta is tender.","min":13,"n":"Simmer"}]},{"id":"crispy-tofu-stir-fry","name":"Crispy tofu stir-fry","time":35,"cat":"v","art":["#f4e2ad",["#f8efd9","#3f7d35","#d8402a"],"#3f7d35"],"ing":[[2,"blocks","firm tofu",4.5,"tf"],[2,"tbsp","cornstarch",0.12,"st"],[1,"head","broccoli, in florets",2.0,"bc"],[1,"","bell pepper",1.2,"bp"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[1,"tbsp","honey",0.25,"ho"],[3,"tbsp","oil",0.45,"ol"],[1.5,"cups","dry rice",0.75,"rc"]],"steps":[{"t":"Start the rice, following the package.","use":[9],"min":18,"n":"Start rice"},{"t":"Press the tofu in a towel.","use":[0],"min":10,"n":"Press tofu"},{"t":"Cube the tofu and coat with cornstarch.","use":[1]},{"t":"Fry the tofu in most of the oil until crisp on all sides.","use":[8],"min":10,"n":"Fry tofu"},{"t":"Cook broccoli, pepper, garlic and ginger in the remaining oil.","use":[2,3,5,6],"min":5,"n":"Cook broccoli"},{"t":"Add soy sauce, honey and tofu. Toss and serve over rice.","use":[4,7]}]},{"id":"peanut-tofu-noodles","name":"Peanut tofu noodles","time":30,"cat":"v","art":["#f0cf7a",["#f8efd9","#c3d98a","#ec7b25"],"#3f7d35"],"ing":[[1,"block","firm tofu",2.25,"tf"],[10,"oz","pasta",1.0,"pa"],[5,"tbsp","peanut butter",0.6,"pn"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[1,"tbsp","vinegar",0.08,"vi"],[1,"tbsp","honey",0.25,"ho"],[3,"cups","shredded cabbage",1.5,"cg"],[2,"","carrots",0.4,"ca"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Whisk peanut butter, soy sauce, vinegar and honey with a splash of hot water.","use":[2,3,4,5]},{"t":"Brown cubes of tofu in oil.","use":[0,8],"min":9,"n":"Brown tofu"},{"t":"Add cabbage and carrots.","use":[6,7],"min":3,"n":"Add cabbage"},{"t":"Toss in the pasta and sauce."}]},{"id":"veggie-quesadillas","name":"Veggie quesadillas","time":20,"cat":"v","art":["#e8c98f",["#2a1a18","#f6c945","#d8402a"],"#3f7d35"],"ing":[[8,"","flour tortillas",2.4,"ft"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[1,"","bell pepper",1.2,"bp"],[1.5,"cups","shredded cheddar",3.0,"cd"],[1,"tsp","cumin",0.1,"cu"],[0.5,"cup","salsa",1.0,"ss"]],"steps":[{"t":"Mash the beans with the cumin.","use":[1,5]},{"t":"Mix in corn and finely chopped pepper.","use":[2,3]},{"t":"Spread on four tortillas, add cheddar and top with the other tortillas.","use":[0,4]},{"t":"Toast in a dry pan until melted, turning once.","min":6,"n":"Toast"},{"t":"Cut up and serve with salsa.","use":[6]}]},{"id":"shakshuka","name":"Shakshuka","time":30,"cat":"v","art":["#c4512f",["#ffd34d","#c4392a","#f3dfc0"],"#3f7d35"],"ing":[[8,"","eggs",2.64,"eg"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[1,"tsp","cumin",0.1,"cu"],[2,"tsp","paprika",0.2,"pk"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"tbsp","oil",0.3,"ol"],[4,"","pitas",2.0,"pi"]],"steps":[{"t":"Cook onion and pepper in oil.","use":[2,3,7],"min":8,"n":"Cook onion"},{"t":"Add garlic, cumin and paprika for one minute.","use":[4,5,6],"min":1,"n":"Add garlic"},{"t":"Add crushed tomatoes and simmer.","use":[1],"min":10,"n":"Add crushed"},{"t":"Make wells and crack in the eggs. Cover until whites and yolks are firm.","use":[0],"min":9,"n":"Cook eggs"},{"t":"Serve with warm pitas.","use":[8]}]},{"id":"vegetable-lentil-sloppy-joes","name":"Vegetable lentil sloppy joes","time":40,"cat":"v","art":["#c4512f",["#8a5a1c","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1,"cup","dry brown lentils",1.07,"le"],[2.5,"cups","water",0.0,"wa"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[2,"","carrots",0.4,"ca"],[1.5,"cups","marinara sauce",1.65,"ms"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tbsp","vinegar",0.08,"vi"],[4,"","whole wheat buns",1.6,"bn"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Simmer the lentils in the water until tender. Drain.","use":[0,1],"min":25,"n":"Simmer lentils"},{"t":"Cook onion, pepper and carrots in oil.","use":[2,3,4,9],"min":8,"n":"Cook onion"},{"t":"Add lentils, marinara and chili powder. Simmer.","use":[5,6],"min":7,"n":"Add lentils"},{"t":"Stir in the vinegar and serve on buns.","use":[7,8]}]},{"id":"cauliflower-chickpea-sheet-pan","name":"Cauliflower chickpea sheet pan","time":40,"cat":"v","art":["#e0a848",["#fbf3df","#e3b768","#a63a86"],"#3f7d35"],"ing":[[1,"head","cauliflower, in florets",3.0,"cf"],[2,"cans","chickpeas, drained",2.0,"ch"],[1,"tbsp","curry powder",0.35,"cy"],[3,"tbsp","oil",0.45,"ol"],[1,"","red onion",1.0,"ro"],[0.75,"cup","plain Greek yogurt",1.05,"gy"],[1,"","lemon",0.7,"lm"],[4,"","pitas",2.0,"pi"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Toss cauliflower, chickpeas and red onion with oil and curry powder.","use":[0,1,2,3,4]},{"t":"Roast, stirring once.","min":27,"n":"Roast"},{"t":"Stir lemon into the yogurt.","use":[5,6]},{"t":"Serve with warm pitas and the yogurt sauce.","use":[7]}]},{"id":"mushroom-barley-risotto","name":"Mushroom barley risotto","time":55,"cat":"v","art":["#e0a848",["#b99877","#f3dfc0","#fff3d6"],"#3f7d35"],"ing":[[1.25,"cups","dry barley",1.12,"bl"],[12,"oz","mushrooms, sliced",3.6,"mu"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[4,"cups","low-sodium broth",2.0,"bk"],[0.5,"cup","grated parmesan",1.3,"pm"],[2,"tbsp","oil",0.3,"ol"],[1,"cup","frozen peas",0.7,"pe"]],"steps":[{"t":"Cook onion and mushrooms in oil.","use":[1,2,6],"min":9,"n":"Cook onion"},{"t":"Add garlic and barley for two minutes.","use":[0,3],"min":2,"n":"Add garlic"},{"t":"Add the broth. Cover and simmer, stirring now and then.","use":[4],"min":38,"n":"Add broth"},{"t":"Stir in peas and parmesan.","use":[5,7],"min":2,"n":"Stir peas"}]},{"id":"baked-ziti-with-spinach","name":"Baked ziti with spinach","time":45,"cat":"v","art":["#c4512f",["#c4392a","#ffffff","#3f7d35"],"#3f7d35"],"ing":[[12,"oz","pasta",1.2,"pa"],[3,"cups","marinara sauce",3.3,"ms"],[1.5,"cups","cottage cheese",2.1,"cc"],[6,"oz","spinach",2.7,"sp"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"cup","shredded mozzarella",2.0,"mz"]],"steps":[{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[0],"min":10,"n":"Cook pasta"},{"t":"Mix the pasta with marinara, cottage cheese, spinach and Italian seasoning.","use":[1,2,3,4]},{"t":"Top with mozzarella and bake until bubbling.","use":[5],"min":20,"n":"Bake"},{"t":"Rest before serving.","min":5,"n":"Rest"}]},{"id":"loaded-baked-potatoes-with-chili-beans","name":"Loaded baked potatoes with chili beans","time":60,"cat":"v","art":["#e8c98f",["#f0d588","#8a2a20","#d9432f"],"#3f7d35"],"ing":[[2.5,"lb","potatoes",2.5,"po"],[2,"cans","kidney beans, drained",1.8,"kb"],[1,"cup","salsa",2.0,"ss"],[1,"tbsp","chili powder",0.2,"cp"],[0.75,"cup","shredded cheddar",1.5,"cd"],[0.5,"cup","plain Greek yogurt",0.7,"gy"],[3,"","green onions, sliced",0.6,"gr"]],"steps":[{"t":"Heat the oven to 425°F.","min":12,"n":"Preheat"},{"t":"Prick the potatoes and bake until soft.","use":[0],"min":50,"n":"Prick potatoes"},{"t":"Simmer beans, salsa and chili powder.","use":[1,2,3],"min":10,"n":"Simmer beans"},{"t":"Split the potatoes. Top with beans, cheddar, yogurt and green onions.","use":[4,5,6]}]},{"id":"greek-chickpea-salad-bowls","name":"Greek chickpea salad bowls","time":20,"cat":"v","art":["#e8c98f",["#e3b768","#8fc46a","#d9432f"],"#3f7d35"],"ing":[[2,"cans","chickpeas, drained",2.0,"ch"],[1,"","cucumber",0.9,"C2"],[3,"","tomatoes",2.1,"to"],[0.5,"","red onion",0.5,"ro"],[1,"","bell pepper",1.2,"bp"],[0.5,"cup","crumbled feta",1.5,"fe"],[1,"tsp","oregano",0.1,"or"],[1,"","lemon",0.7,"lm"],[3,"tbsp","oil",0.45,"ol"],[4,"","pitas",2.0,"pi"]],"steps":[{"t":"Drain and rinse the chickpeas.","use":[0]},{"t":"Chop the cucumber, tomatoes, red onion and pepper.","use":[1,2,3,4]},{"t":"Whisk lemon, oil and oregano with a pinch of salt.","use":[6,7,8]},{"t":"Toss it all with the feta. Serve with pitas.","use":[5,9]}]},{"id":"veggie-fried-quinoa","name":"Veggie fried quinoa","time":30,"cat":"v","art":["#f4e2ad",["#ffd34d","#ec9a35","#59a03d"],"#3f7d35"],"ing":[[1.25,"cups","dry quinoa",2.5,"qn"],[4,"","eggs",1.32,"eg"],[3,"cups","frozen mixed vegetables",1.8,"mx"],[3,"tbsp","low-sodium soy sauce",0.39,"so"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[3,"","green onions, sliced",0.6,"gr"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Simmer the quinoa in twice as much water, covered.","use":[0],"min":15,"n":"Simmer quinoa"},{"t":"Scramble the eggs in half the oil until set.","use":[1,7],"min":3,"n":"Scramble eggs"},{"t":"Cook garlic, ginger and mixed vegetables in the remaining oil.","use":[2,4,5],"min":5,"n":"Cook garlic"},{"t":"Add quinoa, soy sauce and eggs. Fry until hot.","use":[3],"min":4,"n":"Add quinoa"},{"t":"Top with green onions.","use":[6]}]},{"id":"zucchini-corn-fritters","name":"Zucchini corn fritters","time":30,"cat":"v","art":["#e8c98f",["#6fa045","#f6c945","#ffd34d"],"#3f7d35"],"ing":[[2,"","zucchini",2.0,"zu"],[1.5,"cups","frozen corn",1.05,"cn"],[3,"","eggs",0.99,"eg"],[0.75,"cup","flour",0.15,"fl"],[0.5,"cup","shredded cheddar",1.0,"cd"],[3,"","green onions, sliced",0.6,"gr"],[3,"tbsp","oil",0.45,"ol"],[0.5,"cup","plain Greek yogurt",0.7,"gy"]],"steps":[{"t":"Grate the zucchini, salt it and squeeze dry.","use":[0]},{"t":"Mix with corn, eggs, flour, cheddar and green onions.","use":[1,2,3,4,5]},{"t":"Fry spoonfuls in oil until golden and set through, turning once.","use":[6],"min":8,"n":"Fry spoonfuls"},{"t":"Serve with yogurt.","use":[7]}]},{"id":"white-bean-and-kale-skillet","name":"White bean and kale skillet","time":25,"cat":"v","art":["#c4512f",["#f8efd9","#2f6b3a","#d9432f"],"#3f7d35"],"ing":[[2,"cans","white beans, drained",2.0,"wb"],[1,"bag","chopped kale",1.8,"ka"],[4,"cloves","garlic, minced",0.28,"ga"],[1,"can","diced tomatoes",1.1,"dt"],[1,"tsp","Italian seasoning",0.1,"is"],[2,"tbsp","oil",0.3,"ol"],[0.33,"cup","grated parmesan",0.86,"pm"],[4,"slices","whole wheat bread",0.6,"bs"]],"steps":[{"t":"Cook the garlic in oil for one minute.","use":[2,5],"min":1,"n":"Cook garlic"},{"t":"Add the kale and a splash of water. Cover.","use":[1],"min":5,"n":"Add kale"},{"t":"Add beans, tomatoes and Italian seasoning. Simmer.","use":[0,3,4],"min":10,"n":"Add beans"},{"t":"Toast the bread. Top the skillet with parmesan and serve.","use":[6,7]}]},{"id":"vegetable-lo-mein","name":"Vegetable lo mein","time":25,"cat":"v","art":["#f0cf7a",["#c3d98a","#ec7b25","#d8402a"],"#3f7d35"],"ing":[[10,"oz","pasta",1.0,"pa"],[3,"cups","shredded cabbage",1.5,"cg"],[2,"","carrots",0.4,"ca"],[1,"","bell pepper",1.2,"bp"],[6,"oz","mushrooms, sliced",1.8,"mu"],[4,"tbsp","low-sodium soy sauce",0.52,"so"],[1,"tbsp","brown sugar",0.05,"su"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","grated ginger",0.3,"gi"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[0],"min":10,"n":"Cook pasta"},{"t":"Stir soy sauce and brown sugar with a splash of pasta water.","use":[5,6]},{"t":"Cook mushrooms, cabbage, carrots and pepper in oil on high.","use":[1,2,3,4,9],"min":6,"n":"Cook mushrooms"},{"t":"Add garlic and ginger for one minute.","use":[7,8],"min":1,"n":"Add garlic"},{"t":"Toss in the pasta and sauce.","min":2,"n":"Toss pasta"}]},{"id":"bean-and-cheese-enchiladas","name":"Bean and cheese enchiladas","time":45,"cat":"v","art":["#e8c98f",["#a8714a","#d9432f","#f7b23a"],"#3f7d35"],"ing":[[2,"cans","pinto beans, drained",1.8,"pb"],[12,"","corn tortillas",1.5,"tt"],[2,"cups","salsa",4.0,"ss"],[1.5,"cups","shredded cheddar",3.0,"cd"],[1,"","onion, chopped",0.9,"on"],[1,"tsp","cumin",0.1,"cu"]],"steps":[{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Mash the beans with cumin, chopped onion and half the cheddar.","use":[0,3,4,5]},{"t":"Warm the tortillas so they bend. Fill, roll and place in a dish.","use":[1]},{"t":"Cover with salsa and the remaining cheddar.","use":[2]},{"t":"Bake until bubbling.","min":20,"n":"Baking"}]},{"id":"butternut-squash-pasta","name":"Butternut squash pasta","time":40,"cat":"v","art":["#f0cf7a",["#ef9a3a","#fff3d6","#3f7d35"],"#3f7d35"],"ing":[[1.5,"lb","cubed butternut squash",2.7,"sq"],[12,"oz","pasta",1.2,"pa"],[4,"cloves","garlic, minced",0.28,"ga"],[0.75,"cup","milk",0.19,"mi"],[0.5,"cup","grated parmesan",1.3,"pm"],[2,"tbsp","oil",0.3,"ol"],[4,"oz","spinach",1.8,"sp"]],"steps":[{"t":"Cook cubed squash and garlic in oil with a splash of water, covered.","use":[0,2,5],"min":17,"n":"Cook squash"},{"t":"Cook the pasta, following the package. Save a cup of the water, then drain.","use":[1],"min":10,"n":"Cook pasta"},{"t":"Mash or blend the squash with the milk and parmesan.","use":[3,4]},{"t":"Toss with the pasta and spinach until wilted.","use":[6]}]},{"id":"spiced-rice-and-lentils","name":"Spiced rice and lentils","time":50,"cat":"v","art":["#f4e2ad",["#8a5a1c","#f3dfc0","#ffffff"],"#3f7d35"],"ing":[[1,"cup","dry brown lentils",1.07,"le"],[1,"cup","dry brown rice",0.6,"br"],[4.5,"cups","water",0.0,"wa"],[2,"","onions, chopped",1.8,"on"],[2,"tsp","cumin",0.2,"cu"],[3,"tbsp","oil",0.45,"ol"],[0.75,"cup","plain Greek yogurt",1.05,"gy"],[1,"","cucumber",0.9,"C2"]],"steps":[{"t":"Simmer lentils and brown rice in the water, covered, until tender.","use":[0,1,2],"min":43,"n":"Simmer lentils"},{"t":"Slice the onions and cook slowly in oil until deep brown.","use":[3,5],"min":25,"n":"Slice onions"},{"t":"Stir in the cumin and half the onions.","use":[4]},{"t":"Top with the remaining onions, yogurt and sliced cucumber.","use":[6,7]}]},{"id":"veggie-pizza","name":"Veggie pizza","time":35,"cat":"v","art":["#c4512f",["#c4392a","#fff3d6","#d8402a"],"#3f7d35"],"ing":[[1,"lb","pizza dough",2.0,"pd"],[0.75,"cup","marinara sauce",0.83,"ms"],[1.25,"cups","shredded mozzarella",2.5,"mz"],[1,"","bell pepper",1.2,"bp"],[6,"oz","mushrooms, sliced",1.8,"mu"],[0.5,"","red onion",0.5,"ro"],[1,"tsp","Italian seasoning",0.1,"is"]],"steps":[{"t":"Heat the oven to 475°F.","min":15,"n":"Preheat"},{"t":"Stretch the pizza dough on an oiled pan.","use":[0]},{"t":"Spread with marinara and mozzarella.","use":[1,2]},{"t":"Add thin pepper, mushrooms, red onion and Italian seasoning.","use":[3,4,5,6]},{"t":"Bake until the crust is brown.","min":14,"n":"Bake pizza"}]},{"id":"egg-salad-sandwiches-and-carrots","name":"Egg salad sandwiches and carrots","time":25,"cat":"v","art":["#e8c98f",["#ffd34d","#ffffff","#9cc46a"],"#3f7d35"],"ing":[[8,"","eggs",2.64,"eg"],[2,"tbsp","mayo",0.24,"my"],[0.25,"cup","plain Greek yogurt",0.35,"gy"],[1,"tbsp","mustard",0.1,"ds"],[2,"stalks","celery",0.5,"ce"],[8,"slices","whole wheat bread",1.2,"bs"],[4,"","carrots",0.8,"ca"]],"steps":[{"t":"Cover the eggs with water and bring to a boil. Turn off the heat and cover.","use":[0],"min":12,"n":"Boiled eggs"},{"t":"Cool the eggs in ice water, then peel.","min":5,"n":"Cool eggs"},{"t":"Chop and mix with mayo, yogurt, mustard and celery.","use":[1,2,3,4]},{"t":"Serve on bread with carrot sticks.","use":[5,6]}]},{"id":"vegetable-frittata","name":"Vegetable frittata","time":35,"cat":"v","art":["#e8c98f",["#ffd34d","#f0d588","#f3dfc0"],"#3f7d35"],"ing":[[8,"","eggs",2.64,"eg"],[0.75,"lb","potatoes",0.75,"po"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[4,"oz","spinach",1.8,"sp"],[0.5,"cup","shredded cheddar",1.0,"cd"],[2,"tbsp","oil",0.3,"ol"],[0.25,"cup","milk",0.06,"mi"]],"steps":[{"t":"Heat the oven to 375°F.","min":12,"n":"Preheat"},{"t":"Cook thin sliced potatoes and onion in oil in an oven-safe pan.","use":[1,2,6],"min":12,"n":"Cook potatoes"},{"t":"Add pepper and spinach.","use":[3,4],"min":3,"n":"Add pepper"},{"t":"Whisk eggs, milk and cheddar and pour over.","use":[0,5,7]},{"t":"Bake until the center is set.","min":16,"n":"Baking"}]},{"id":"cauliflower-mac-and-cheese","name":"Cauliflower mac and cheese","time":35,"cat":"v","art":["#f0cf7a",["#fbf3df","#f7b23a","#fbf3df"],"#3f7d35"],"ing":[[10,"oz","pasta",1.0,"pa"],[0.5,"head","cauliflower, in florets",1.5,"cf"],[0.25,"cup","flour",0.05,"fl"],[2,"tbsp","butter",0.3,"bu"],[2.5,"cups","milk",0.62,"mi"],[1.75,"cups","shredded cheddar",3.5,"cd"],[1,"tbsp","mustard",0.1,"ds"]],"steps":[{"t":"Boil the pasta, adding small cauliflower pieces for the last five minutes. Drain.","use":[0,1],"min":10,"n":"Boil pasta"},{"t":"Melt the butter and stir in the flour.","use":[2,3],"min":1,"n":"Melt butter"},{"t":"Slowly add milk and stir until thick.","use":[4],"min":5,"n":"Slowly add"},{"t":"Off the heat, stir in cheddar and mustard.","use":[5,6]},{"t":"Fold in the pasta and cauliflower."}]},{"id":"hummus-veggie-wraps","name":"Hummus veggie wraps","time":15,"cat":"v","art":["#e8c98f",["#e3b768","#f7d64a","#8fc46a"],"#3f7d35"],"ing":[[2,"cans","chickpeas, drained",2.0,"ch"],[1,"","lemon",0.7,"lm"],[1,"clove","garlic, minced",0.07,"ga"],[3,"tbsp","oil",0.45,"ol"],[4,"","flour tortillas",1.2,"ft"],[1,"","cucumber",0.9,"C2"],[2,"","carrots",0.4,"ca"],[0.5,"head","romaine lettuce",1.0,"rm"],[1,"","bell pepper",1.2,"bp"]],"steps":[{"t":"Mash or blend chickpeas, lemon, garlic and oil with a splash of water.","use":[0,1,2,3]},{"t":"Slice the cucumber and pepper. Grate the carrots.","use":[5,6,8]},{"t":"Spread hummus on tortillas. Add the vegetables and romaine, then roll.","use":[4,7]}]},{"id":"tomato-white-bean-potato-skillet","name":"Tomato white bean potato skillet","time":40,"cat":"v","art":["#c4512f",["#f0d588","#f8efd9","#c4392a"],"#3f7d35"],"ing":[[2,"lb","potatoes",2.0,"po"],[1,"can","white beans, drained",1.0,"wb"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[4,"cloves","garlic, minced",0.28,"ga"],[1,"tsp","Italian seasoning",0.1,"is"],[5,"oz","spinach",2.25,"sp"],[0.75,"cup","shredded mozzarella",1.5,"mz"],[2,"tbsp","oil",0.3,"ol"]],"steps":[{"t":"Boil small potato chunks until just soft. Drain.","use":[0],"min":10,"n":"Boil potato"},{"t":"Brown the potatoes in oil.","use":[7],"min":10,"n":"Brown potatoes"},{"t":"Add garlic, crushed tomatoes, beans and Italian seasoning. Simmer.","use":[1,2,3,4],"min":8,"n":"Add garlic"},{"t":"Stir in the spinach. Top with mozzarella and cover to melt.","use":[5,6],"min":3,"n":"Stir spinach"}]},{"id":"quinoa-stuffed-peppers","name":"Quinoa stuffed peppers","time":55,"cat":"v","art":["#f4e2ad",["#d8402a","#2a1a18","#f6c945"],"#3f7d35"],"ing":[[4,"","bell peppers",4.8,"bp"],[1,"cup","dry quinoa",2.0,"qn"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[1,"cup","salsa",2.0,"ss"],[1,"tsp","cumin",0.1,"cu"],[0.75,"cup","shredded cheddar",1.5,"cd"]],"steps":[{"t":"Heat the oven to 400°F.","min":12,"n":"Preheat"},{"t":"Simmer the quinoa in twice as much water, covered.","use":[1],"min":15,"n":"Simmer quinoa"},{"t":"Halve the peppers and bake cut side down.","use":[0],"min":12,"n":"Halve peppers"},{"t":"Mix quinoa, beans, corn, salsa and cumin.","use":[2,3,4,5]},{"t":"Fill the peppers, top with cheddar and bake.","use":[6],"min":18,"n":"Fill peppers"}]},{"id":"chicken-noodle-soup","name":"Chicken noodle soup","time":40,"cat":"s","art":["#e0a848",["#e6b980","#ec7b25","#9cc46a"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[6,"oz","egg noodles",0.96,"no"],[3,"","carrots",0.6,"ca"],[3,"stalks","celery",0.75,"ce"],[1,"","onion, chopped",0.9,"on"],[8,"cups","low-sodium broth",4.0,"bk"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook onion, carrots and celery in oil.","use":[2,3,4,7],"min":7,"n":"Cook onion"},{"t":"Add broth, Italian seasoning and whole chicken. Simmer. It must reach 165°F inside.","use":[0,5,6],"min":18,"n":"Add broth"},{"t":"Move the chicken to a clean plate and shred."},{"t":"Boil the egg noodles in the soup.","use":[1],"min":8,"n":"Boil egg"},{"t":"Return the chicken and salt to taste."}]},{"id":"chicken-tortilla-soup","name":"Chicken tortilla soup","time":35,"cat":"s","art":["#c4512f",["#e6b980","#f3dfc0","#d9432f"],"#3f7d35"],"ing":[[1,"lb","boneless chicken breast",4.0,"cb"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[1,"can","black beans, drained",0.9,"bb"],[1,"cup","frozen corn",0.7,"cn"],[5,"cups","low-sodium broth",2.5,"bk"],[1,"tbsp","chili powder",0.2,"cp"],[1,"tsp","cumin",0.1,"cu"],[4,"","corn tortillas",0.5,"tt"],[1,"","lime",0.5,"li"]],"steps":[{"t":"Simmer chicken, onion, tomatoes, broth, chili powder and cumin. It must reach 165°F inside.","use":[0,1,2,5,6,7],"min":20,"n":"Simmer chicken"},{"t":"Shred the chicken on a clean plate."},{"t":"Add beans, corn and the chicken.","use":[3,4],"min":5,"n":"Add beans"},{"t":"Toast strips of tortilla in a dry pan.","use":[8],"min":5,"n":"Toast strips"},{"t":"Squeeze in lime and top with the tortilla strips.","use":[9]}]},{"id":"minestrone","name":"Minestrone","time":45,"cat":"s","art":["#c4512f",["#f3dfc0","#ec7b25","#9cc46a"],"#3f7d35"],"ing":[[1,"","onion, chopped",0.9,"on"],[2,"","carrots",0.4,"ca"],[2,"stalks","celery",0.5,"ce"],[1,"","zucchini",1.0,"zu"],[1,"can","kidney beans, drained",0.9,"kb"],[1,"can","diced tomatoes",1.1,"dt"],[4,"oz","pasta",0.4,"pa"],[6,"cups","low-sodium broth",3.0,"bk"],[2,"tsp","Italian seasoning",0.2,"is"],[3,"cloves","garlic, minced",0.21,"ga"],[1,"tbsp","oil",0.15,"ol"],[3,"oz","spinach",1.35,"sp"]],"steps":[{"t":"Cook onion, carrots and celery in oil.","use":[0,1,2,10],"min":8,"n":"Cook onion"},{"t":"Add garlic and Italian seasoning for one minute.","use":[8,9],"min":1,"n":"Add garlic"},{"t":"Add zucchini, tomatoes and broth. Simmer.","use":[3,5,7],"min":12,"n":"Add zucchini"},{"t":"Add beans and dry pasta. Cook until tender.","use":[4,6],"min":10,"n":"Add beans"},{"t":"Stir in the spinach.","use":[11]}]},{"id":"black-bean-soup","name":"Black bean soup","time":35,"cat":"s","art":["#e0a848",["#2a1a18","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[3,"cans","black beans, drained",2.7,"bb"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"tsp","cumin",0.2,"cu"],[3,"cups","low-sodium broth",1.5,"bk"],[1,"tbsp","oil",0.15,"ol"],[1,"","lime",0.5,"li"],[0.5,"cup","plain Greek yogurt",0.7,"gy"]],"steps":[{"t":"Cook onion and pepper in oil.","use":[1,2,6],"min":8,"n":"Cook onion"},{"t":"Add garlic and cumin for one minute.","use":[3,4],"min":1,"n":"Add garlic"},{"t":"Add beans and broth. Simmer.","use":[0,5],"min":15,"n":"Add beans"},{"t":"Mash some of the beans to thicken."},{"t":"Finish with lime and yogurt.","use":[7,8]}]},{"id":"potato-corn-chowder","name":"Potato corn chowder","time":40,"cat":"s","art":["#e0a848",["#f0d588","#f6c945","#f3dfc0"],"#3f7d35"],"ing":[[1.75,"lb","potatoes",1.75,"po"],[2,"cups","frozen corn",1.4,"cn"],[1,"","onion, chopped",0.9,"on"],[2,"stalks","celery",0.5,"ce"],[4,"cups","low-sodium broth",2.0,"bk"],[2,"cups","milk",0.5,"mi"],[0.25,"cup","flour",0.05,"fl"],[2,"tbsp","butter",0.3,"bu"],[0.5,"cup","shredded cheddar",1.0,"cd"]],"steps":[{"t":"Cook onion and celery in butter.","use":[2,3,7],"min":6,"n":"Cook onion"},{"t":"Stir in the flour for one minute.","use":[6],"min":1,"n":"Stir flour"},{"t":"Slowly add broth, then diced potatoes. Simmer until soft.","use":[0,4],"min":15,"n":"Slowly add"},{"t":"Add corn and milk. Heat without boiling.","use":[1,5],"min":5,"n":"Add corn"},{"t":"Mash a few potatoes and top with cheddar.","use":[8]}]},{"id":"beef-vegetable-barley-soup","name":"Beef vegetable barley soup","time":60,"cat":"s","art":["#c4512f",["#7a4630","#ec9a35","#f3dfc0"],"#3f7d35"],"ing":[[0.75,"lb","ground beef, 80% lean",4.88,"gb"],[0.75,"cup","dry barley",0.68,"bl"],[3,"cups","frozen mixed vegetables",1.8,"mx"],[1,"","onion, chopped",0.9,"on"],[1,"can","diced tomatoes",1.1,"dt"],[7,"cups","low-sodium broth",3.5,"bk"],[1,"tsp","Italian seasoning",0.1,"is"]],"steps":[{"t":"Brown the beef with the onion. Drain the fat. It must reach 160°F inside.","use":[0,3],"min":8,"n":"Brown beef"},{"t":"Add barley, tomatoes, broth and Italian seasoning. Cover and simmer.","use":[1,4,5,6],"min":35,"n":"Add barley"},{"t":"Add the mixed vegetables.","use":[2],"min":8,"n":"Add mixed"},{"t":"Salt to taste."}]},{"id":"turkey-taco-soup","name":"Turkey taco soup","time":35,"cat":"s","art":["#c4512f",["#b9835a","#f3dfc0","#a8714a"],"#3f7d35"],"ing":[[1,"lb","ground turkey",4.5,"gt"],[1,"","onion, chopped",0.9,"on"],[2,"tbsp","chili powder",0.4,"cp"],[1,"can","pinto beans, drained",0.9,"pb"],[1,"can","kidney beans, drained",0.9,"kb"],[1,"cup","frozen corn",0.7,"cn"],[1,"can","diced tomatoes",1.1,"dt"],[3,"cups","low-sodium broth",1.5,"bk"]],"steps":[{"t":"Brown the turkey with the onion and chili powder. It must reach 165°F inside.","use":[0,1,2],"min":9,"n":"Brown turkey"},{"t":"Add pinto beans, kidney beans, corn, tomatoes and broth.","use":[3,4,5,6,7]},{"t":"Simmer to blend the flavors.","min":18,"n":"Simmer"}]},{"id":"tomato-soup-and-grilled-cheese","name":"Tomato soup and grilled cheese","time":30,"cat":"s","art":["#c4512f",["#c4392a","#f3dfc0","#f7b23a"],"#3f7d35"],"ing":[[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[2,"cups","low-sodium broth",1.0,"bk"],[0.5,"cup","milk",0.12,"mi"],[3,"tbsp","butter",0.45,"bu"],[8,"slices","whole wheat bread",1.2,"bs"],[1.5,"cups","shredded cheddar",3.0,"cd"]],"steps":[{"t":"Cook onion and garlic in a little of the butter.","use":[1,2,5],"min":6,"n":"Cook onion"},{"t":"Add crushed tomatoes and broth. Simmer.","use":[0,3],"min":15,"n":"Add crushed"},{"t":"Blend or mash. Off the heat, stir in the milk.","use":[4]},{"t":"Butter the bread, fill with cheddar and toast, turning once.","use":[6,7],"min":7,"n":"Butter bread"}]},{"id":"coconut-sweet-potato-soup","name":"Coconut sweet potato soup","time":35,"cat":"s","art":["#e0a848",["#e87f35","#f3dfc0","#ec8a3a"],"#3f7d35"],"ing":[[2,"lb","sweet potatoes",2.6,"sw"],[1,"","onion, chopped",0.9,"on"],[1,"tbsp","grated ginger",0.3,"gi"],[1,"tbsp","curry powder",0.35,"cy"],[1,"can","light coconut milk",2.0,"cm"],[3,"cups","low-sodium broth",1.5,"bk"],[0.5,"cup","dry red lentils",0.65,"rl"],[1,"tbsp","oil",0.15,"ol"],[1,"","lime",0.5,"li"]],"steps":[{"t":"Cook the onion in oil.","use":[1,7],"min":5,"n":"Cook onion"},{"t":"Add ginger and curry powder for one minute.","use":[2,3],"min":1,"n":"Add ginger"},{"t":"Add diced sweet potatoes, lentils and broth. Simmer until soft.","use":[0,5,6],"min":20,"n":"Add sweet"},{"t":"Stir in the coconut milk. Blend or mash.","use":[4]},{"t":"Finish with lime.","use":[8]}]},{"id":"white-bean-kale-soup","name":"White bean kale soup","time":35,"cat":"s","art":["#e0a848",["#f8efd9","#2f6b3a","#f3dfc0"],"#3f7d35"],"ing":[[2,"cans","white beans, drained",2.0,"wb"],[1,"bag","chopped kale",1.8,"ka"],[1,"","onion, chopped",0.9,"on"],[3,"","carrots",0.6,"ca"],[4,"cloves","garlic, minced",0.28,"ga"],[6,"cups","low-sodium broth",3.0,"bk"],[1,"tsp","Italian seasoning",0.1,"is"],[1,"tbsp","oil",0.15,"ol"],[0.5,"","lemon",0.35,"lm"]],"steps":[{"t":"Cook onion and carrots in oil.","use":[2,3,7],"min":7,"n":"Cook onion"},{"t":"Add garlic and Italian seasoning for one minute.","use":[4,6],"min":1,"n":"Add garlic"},{"t":"Add beans and broth. Simmer.","use":[0,5],"min":12,"n":"Add beans"},{"t":"Add the kale until tender.","use":[1],"min":7,"n":"Add kale"},{"t":"Squeeze in the lemon.","use":[8]}]},{"id":"sausage-potato-kale-soup","name":"Sausage potato kale soup","time":40,"cat":"s","art":["#e0a848",["#a8482e","#f0d588","#2f6b3a"],"#3f7d35"],"ing":[[1,"pack","fully cooked turkey sausage, sliced",4.0,"sg"],[1.25,"lb","potatoes",1.25,"po"],[1,"bag","chopped kale",1.8,"ka"],[1,"","onion, chopped",0.9,"on"],[3,"cloves","garlic, minced",0.21,"ga"],[6,"cups","low-sodium broth",3.0,"bk"],[1,"cup","milk",0.25,"mi"]],"steps":[{"t":"Brown the sausage with the onion.","use":[0,3],"min":7,"n":"Brown sausage"},{"t":"Add garlic for one minute.","use":[4],"min":1,"n":"Add garlic"},{"t":"Add sliced potatoes and broth. Simmer until soft.","use":[1,5],"min":15,"n":"Add potatoes"},{"t":"Add the kale.","use":[2],"min":6,"n":"Add kale"},{"t":"Stir in the milk and heat without boiling.","use":[6]}]},{"id":"egg-drop-noodle-soup","name":"Egg drop noodle soup","time":20,"cat":"s","art":["#e0a848",["#ffd34d","#59a03d","#6fb545"],"#3f7d35"],"ing":[[4,"","eggs",1.32,"eg"],[6,"oz","egg noodles",0.96,"no"],[7,"cups","low-sodium broth",3.5,"bk"],[1,"tbsp","grated ginger",0.3,"gi"],[2,"tbsp","low-sodium soy sauce",0.26,"so"],[2,"tbsp","cornstarch",0.12,"st"],[4,"","green onions, sliced",0.8,"gr"],[1,"cup","frozen peas",0.7,"pe"]],"steps":[{"t":"Simmer broth, ginger and soy sauce.","use":[2,3,4],"min":5,"n":"Simmer broth"},{"t":"Boil the egg noodles in the broth.","use":[0,1],"min":7,"n":"Boil egg"},{"t":"Stir cornstarch with a splash of cold water and add it. Add the peas.","use":[5,7],"min":2,"n":"Stir cornstarch"},{"t":"Slowly drizzle in beaten eggs while stirring. Cook until set.","min":1,"n":"Slowly drizzle"},{"t":"Top with green onions.","use":[6]}]},{"id":"cabbage-and-white-bean-soup","name":"Cabbage and white bean soup","time":40,"cat":"s","art":["#c4512f",["#c3d98a","#f8efd9","#f3dfc0"],"#3f7d35"],"ing":[[6,"cups","shredded cabbage",3.0,"cg"],[2,"cans","white beans, drained",2.0,"wb"],[1,"","onion, chopped",0.9,"on"],[3,"","carrots",0.6,"ca"],[1,"can","diced tomatoes",1.1,"dt"],[6,"cups","low-sodium broth",3.0,"bk"],[2,"tsp","paprika",0.2,"pk"],[1,"tbsp","oil",0.15,"ol"],[1,"tbsp","vinegar",0.08,"vi"]],"steps":[{"t":"Cook onion and carrots in oil.","use":[2,3,7],"min":7,"n":"Cook onion"},{"t":"Add paprika, cabbage, tomatoes and broth. Simmer.","use":[0,4,5,6],"min":22,"n":"Add paprika"},{"t":"Add the beans.","use":[1],"min":5,"n":"Add beans"},{"t":"Stir in the vinegar.","use":[8]}]},{"id":"slow-cooker-beef-chili","name":"Slow cooker beef chili","time":375,"cat":"s","art":["#c4512f",["#7a4630","#8a2a20","#c4392a"],"#3f7d35"],"ing":[[1,"lb","ground beef, 80% lean",6.5,"gb"],[2,"cans","kidney beans, drained",1.8,"kb"],[1,"can","crushed tomatoes, 28 oz",1.9,"xt"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[2,"tbsp","chili powder",0.4,"cp"],[2,"tsp","cumin",0.2,"cu"],[3,"cloves","garlic, minced",0.21,"ga"]],"steps":[{"t":"Brown the beef and drain the fat. It must reach 160°F inside.","use":[0],"min":8,"n":"Brown beef"},{"t":"Add the beef, beans, crushed tomatoes, onion, pepper and garlic to the slow cooker.","use":[1,2,3,4,7]},{"t":"Stir in the chili powder and cumin.","use":[5,6]},{"t":"Cook on low.","min":360,"n":"Slow cooker"},{"t":"Salt to taste."}]},{"id":"breakfast-burritos","name":"Breakfast burritos","time":20,"cat":"b","art":["#e8c98f",["#ffd34d","#2a1a18","#d8402a"],"#3f7d35"],"ing":[[8,"","eggs",2.64,"eg"],[1,"can","black beans, drained",0.9,"bb"],[1,"","bell pepper",1.2,"bp"],[0.5,"cup","shredded cheddar",1.0,"cd"],[0.5,"cup","salsa",1.0,"ss"],[4,"","flour tortillas",1.2,"ft"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Cook the pepper in oil.","use":[2,6],"min":4,"n":"Cook pepper"},{"t":"Add the beans and warm through.","use":[1],"min":2,"n":"Add beans"},{"t":"Pour in beaten eggs and stir until set.","use":[0],"min":4,"n":"Pour beaten"},{"t":"Fill tortillas with the eggs, cheddar and salsa.","use":[3,4,5]}]},{"id":"banana-oat-pancakes","name":"Banana oat pancakes","time":25,"cat":"b","art":["#e8c98f",["#f7dc85","#ffd34d","#7a3a8a"],"#3f7d35"],"ing":[[3,"","ripe bananas",0.9,"ba"],[2,"cups","rolled oats",0.7,"oa"],[3,"","eggs",0.99,"eg"],[0.5,"cup","milk",0.12,"mi"],[1,"tsp","cinnamon",0.1,"cz"],[1,"tbsp","oil",0.15,"ol"],[1,"cup","frozen berries",1.3,"be"]],"steps":[{"t":"Blend or mash bananas, oats, eggs, milk and cinnamon. Rest.","use":[0,1,2,3,4],"min":5,"n":"Rest batter"},{"t":"Cook small pancakes in oil until set through, turning once.","use":[5],"min":5,"n":"Cook pancakes"},{"t":"Warm the berries and spoon on top.","use":[6],"min":3,"n":"Warm berries"}]},{"id":"apple-cinnamon-oatmeal","name":"Apple cinnamon oatmeal","time":15,"cat":"b","art":["#e8c98f",["#d8503a","#d8503a","#d8503a"],"#3f7d35"],"ing":[[2,"cups","rolled oats",0.7,"oa"],[2,"cups","milk",0.5,"mi"],[2,"cups","water",0.0,"wa"],[2,"","apples",1.8,"ap"],[2,"tsp","cinnamon",0.2,"cz"],[4,"tbsp","peanut butter",0.48,"pn"],[1,"tbsp","honey",0.25,"ho"]],"steps":[{"t":"Simmer oats, milk, water, chopped apples and cinnamon, stirring.","use":[0,1,2,3,4],"min":8,"n":"Simmer oats"},{"t":"Stir in the honey.","use":[6]},{"t":"Top each bowl with peanut butter.","use":[5]}]},{"id":"overnight-berry-oats","name":"Overnight berry oats","time":10,"cat":"b","art":["#e8c98f",["#ffffff","#7a3a8a","#ffffff"],"#3f7d35"],"ing":[[2,"cups","rolled oats",0.7,"oa"],[2,"cups","milk",0.5,"mi"],[1,"cup","plain Greek yogurt",1.4,"gy"],[2,"cups","frozen berries",2.6,"be"],[2,"tbsp","honey",0.5,"ho"]],"steps":[{"t":"Stir oats, milk, yogurt and honey together.","use":[0,1,2,4]},{"t":"Spoon into four jars with the berries.","use":[3]},{"t":"Refrigerate overnight, at least six hours."}]},{"id":"baked-oatmeal-squares","name":"Baked oatmeal squares","time":45,"cat":"b","art":["#e8c98f",["#ffd34d","#f7dc85","#7a3a8a"],"#3f7d35"],"ing":[[3,"cups","rolled oats",1.05,"oa"],[1.5,"cups","milk",0.38,"mi"],[2,"","eggs",0.66,"eg"],[2,"","ripe bananas",0.6,"ba"],[1,"cup","frozen berries",1.3,"be"],[1,"tsp","cinnamon",0.1,"cz"],[2,"tbsp","honey",0.5,"ho"]],"steps":[{"t":"Heat the oven to 375°F.","min":12,"n":"Preheat"},{"t":"Mash the bananas. Mix with eggs, milk, honey and cinnamon.","use":[1,2,3,5,6]},{"t":"Stir in oats and berries. Spread in an oiled baking dish.","use":[0,4]},{"t":"Bake until the center is set.","min":32,"n":"Baking"}]},{"id":"sweet-potato-breakfast-hash","name":"Sweet potato breakfast hash","time":35,"cat":"b","art":["#e8c98f",["#e87f35","#f3dfc0","#d8402a"],"#3f7d35"],"ing":[[1.5,"lb","sweet potatoes",1.95,"sw"],[1,"","onion, chopped",0.9,"on"],[1,"","bell pepper",1.2,"bp"],[4,"","eggs",1.32,"eg"],[1,"tsp","paprika",0.1,"pk"],[2,"tbsp","oil",0.3,"ol"],[3,"oz","spinach",1.35,"sp"]],"steps":[{"t":"Cook diced sweet potatoes in oil, covered, stirring now and then.","use":[0,5],"min":14,"n":"Cook sweet"},{"t":"Add onion, pepper and paprika.","use":[1,2,4],"min":7,"n":"Add onion"},{"t":"Stir in the spinach.","use":[6]},{"t":"Make wells, crack in the eggs and cover until whites and yolks are firm.","use":[3],"min":8,"n":"Cook eggs"}]},{"id":"egg-and-veggie-muffins","name":"Egg and veggie muffins","time":35,"cat":"b","art":["#e8c98f",["#ffd34d","#3f7d35","#d8402a"],"#3f7d35"],"ing":[[10,"","eggs",3.3,"eg"],[3,"oz","spinach",1.35,"sp"],[1,"","bell pepper",1.2,"bp"],[3,"","green onions, sliced",0.6,"gr"],[0.5,"cup","shredded cheddar",1.0,"cd"],[0.25,"cup","milk",0.06,"mi"],[4,"slices","whole wheat bread",0.6,"bs"]],"steps":[{"t":"Heat the oven to 350°F.","min":12,"n":"Preheat"},{"t":"Oil a 12-cup muffin tin. Chop the spinach, pepper and green onions.","use":[1,2,3]},{"t":"Whisk eggs, milk and cheddar. Divide it all between the cups.","use":[0,4,5]},{"t":"Bake until set in the center.","min":20,"n":"Baking"},{"t":"Toast the bread and serve.","use":[6]}]},{"id":"avocado-egg-toast","name":"Avocado egg toast","time":15,"cat":"b","art":["#e8c98f",["#a5c25a","#ffd34d","#8fc447"],"#3f7d35"],"ing":[[8,"slices","whole wheat bread",1.2,"bs"],[2,"","avocados",2.2,"av"],[4,"","eggs",1.32,"eg"],[0.5,"","lime",0.25,"li"],[2,"","tomatoes",1.4,"to"],[1,"tbsp","oil",0.15,"ol"]],"steps":[{"t":"Mash the avocados with lime and a pinch of salt.","use":[1,3]},{"t":"Fry the eggs in oil, turning once, until the yolks are firm.","use":[2,5],"min":5,"n":"Fry eggs"},{"t":"Toast the bread and spread with avocado.","use":[0]},{"t":"Top with eggs and sliced tomatoes.","use":[4]}]},{"id":"berry-yogurt-parfaits","name":"Berry yogurt parfaits","time":10,"cat":"b","art":["#e8c98f",["#ffffff","#7a3a8a","#ffffff"],"#3f7d35"],"ing":[[3,"cups","plain Greek yogurt",4.2,"gy"],[2,"cups","frozen berries",2.6,"be"],[1,"cup","rolled oats",0.35,"oa"],[2,"tbsp","honey",0.5,"ho"],[1,"tsp","cinnamon",0.1,"cz"]],"steps":[{"t":"Toast the oats in a dry pan until golden.","use":[2],"min":5,"n":"Toast oats"},{"t":"Stir in the honey and cinnamon. Cool.","use":[3,4]},{"t":"Layer yogurt, berries and oats in four glasses.","use":[0,1]}]},{"id":"peanut-butter-banana-french-toast","name":"Peanut butter banana French toast","time":20,"cat":"b","art":["#e8c98f",["#ffd34d","#f7dc85","#ffd34d"],"#3f7d35"],"ing":[[8,"slices","whole wheat bread",1.2,"bs"],[3,"","eggs",0.99,"eg"],[0.75,"cup","milk",0.19,"mi"],[1,"tsp","cinnamon",0.1,"cz"],[2,"","ripe bananas",0.6,"ba"],[4,"tbsp","peanut butter",0.48,"pn"],[1,"tbsp","butter",0.15,"bu"]],"steps":[{"t":"Whisk eggs, milk and cinnamon in a shallow dish.","use":[1,2,3]},{"t":"Soak each slice of bread for a few seconds per side.","use":[0]},{"t":"Cook in butter until set through, turning once.","use":[6],"min":8,"n":"Cook butter"},{"t":"Top with sliced bananas and peanut butter.","use":[4,5]}]}]);
+const PR={"pk":{"gt":["ground turkey","1 lb",1.0,4.03],"gb":["ground beef","1 lb",1.0,6.24],"ct":["boneless chicken thighs","1 lb",1.0,3.3],"cb":["boneless chicken breast","1 lb",1.0,3.54],"bd":["chicken drumsticks","1 lb",1.0,1.27],"pc":["boneless pork chops","1 lb",1.0,3.83],"ps":["pork shoulder","1 lb",1.0,2.89],"sg":["fully cooked turkey sausage","14 oz pack",1.0,4.0],"ti":["tilapia fillets","1 lb frozen",1.0,4.83],"sh":["frozen peeled shrimp","1 lb frozen",1.0,7.25],"tu":["tuna","5 oz can",1.0,0.96],"sa":["salmon","14.75 oz can",1.0,3.5],"eg":["eggs","dozen",12.0,1.97],"tf":["firm tofu","14 oz block",1.0,2.25],"bb":["black beans","15 oz can",1.0,0.87],"pb":["pinto beans","15 oz can",1.0,0.91],"kb":["kidney beans","15 oz can",1.0,0.86],"ch":["chickpeas","15 oz can",1.0,0.86],"wb":["white beans","15 oz can",1.0,0.89],"le":["dry brown lentils","1 lb bag",2.4,2.57],"rl":["dry red lentils","1 lb bag",2.4,3.12],"rc":["dry rice","5 lb bag",11.3,4.37],"br":["dry brown rice","2 lb bag",4.5,2.6],"cr":["cold cooked rice","made from a 5 lb bag",33.0,4.37],"qn":["dry quinoa","1 lb bag",2.6,5.2],"oa":["rolled oats","42 oz canister",13.5,4.25],"pa":["pasta","16 oz box",16.0,1.18],"no":["egg noodles","12 oz bag",12.0,1.92],"cs":["dry couscous","10 oz box",1.6,1.92],"bl":["dry barley","1 lb bag",2.3,2.07],"ft":["flour tortillas","10 count",10.0,1.47],"tt":["corn tortillas","30 count",30.0,3.75],"bn":["whole wheat buns","8 count",8.0,2.48],"pi":["pitas","6 count",6.0,3.0],"bs":["whole wheat bread","20 oz loaf",20.0,1.64],"pd":["pizza dough","1 lb ball",1.0,2.0],"on":["onions","3 lb bag",6.0,3.34],"ro":["red onions","1 lb",2.0,1.38],"gr":["green onions","1 bunch",6.0,1.2],"ga":["garlic","1 head",10.0,0.47],"gi":["grated ginger","4 oz root",12.0,3.6],"bp":["bell peppers","each",1.0,1.01],"ca":["carrots","2 lb bag",12.0,2.03],"ce":["celery","1 bunch",8.0,1.44],"po":["potatoes","5 lb bag",5.0,4.22],"sw":["sweet potatoes","1 lb",1.0,1.3],"bc":["broccoli","1 lb",1.0,1.68],"cf":["cauliflower","1 head",1.0,2.99],"cg":["shredded cabbage","1 small head",8.0,4.0],"sp":["spinach","5 oz box",5.0,2.0],"ka":["chopped kale","1 bag",1.0,1.8],"zu":["zucchini","each",1.0,1.0],"mu":["mushrooms","8 oz pack",8.0,2.4],"gn":["green beans","1 lb",1.0,2.5],"pe":["frozen peas","12 oz bag",2.5,1.75],"mx":["frozen mixed vegetables","12 oz bag",2.5,1.1],"cn":["frozen corn","12 oz bag",2.5,1.75],"to":["tomatos","1 lb",3.0,1.98],"C2":["cucumbers","each",1.0,0.63],"rm":["romaine lettuce","3-pack hearts",3.0,3.4],"av":["avocados","each",1.0,0.77],"sq":["cubed butternut squash","1 lb cubed",1.0,1.8],"ap":["apples","3 lb bag",6.7,4.45],"ba":["ripe bananas","1 lb",3.0,0.52],"be":["frozen berries","3 lb bag",9.0,11.7],"lm":["lemons","each",1.0,0.52],"li":["limes","each",1.0,0.5],"dt":["diced tomatoes","14.5 oz can",1.0,0.99],"xt":["crushed tomatoes","28 oz can",1.0,2.02],"tp":["tomato paste","6 oz can",10.0,0.67],"ss":["salsa","16 oz jar",2.0,4.0],"ms":["marinara sauce","24 oz jar",2.75,2.24],"cm":["light coconut milk","13.5 oz can",1.0,2.0],"bk":["low-sodium broth","32 oz carton",4.0,1.98],"ol":["oil","32 oz canola",64.0,2.79],"bu":["butter","1 lb",32.0,3.46],"so":["low-sodium soy sauce","15 oz bottle",30.0,3.9],"vi":["vinegar","32 oz bottle",64.0,5.12],"ho":["honey","12 oz bottle",16.0,3.92],"ds":["mustard","8 oz bottle",16.0,1.28],"my":["mayo","30 oz jar",60.0,4.34],"pn":["peanut butter","16 oz jar",28.0,2.79],"bq":["barbecue sauce","18 oz bottle",2.0,3.2],"hs":["hot sauce","12 oz bottle",24.0,2.88],"st":["cornstarch","16 oz box",56.0,3.36],"su":["brown sugar","1 lb bag",36.0,1.47],"fl":["flour","5 lb bag",18.0,2.59],"cd":["shredded cheddar","8 oz bag",2.0,2.04],"mz":["shredded mozzarella","8 oz bag",2.0,1.96],"pm":["grated parmesan","8 oz tub",2.25,4.04],"fe":["crumbled feta","6 oz tub",1.25,3.75],"gy":["plain Greek yogurt","32 oz tub",3.75,2.96],"cc":["cottage cheese","24 oz tub",2.8,3.92],"mi":["milk","1 gallon",16.0,3.1],"cu":["cumin","2.5 oz jar",33.0,3.3],"cp":["chili powder","2.5 oz jar",9.0,1.8],"pk":["paprika","2.5 oz jar",31.0,3.1],"cy":["curry powder","2 oz jar",9.0,3.15],"is":["Italian seasoning","1 oz jar",28.0,2.8],"or":["oregano","1 oz jar",28.0,2.8],"gp":["garlic powder","3.4 oz jar",32.0,3.2],"cz":["cinnamon","2.4 oz jar",26.0,2.6]},"st":{"Walmart":{"cb":3.96,"gb":6.93,"ct":3.99,"gt":4.08,"pc":3.98,"eg":1.87,"ba":0.49,"ca":2.64,"po":4.44,"on":3.48,"av":0.8,"mi":2.92,"cd":1.97,"bu":3.06,"gy":3.28,"rc":3.52,"pa":1.14,"bb":0.92,"kb":0.88,"tu":1.03,"pn":2.73,"ol":2.55,"bs":1.52,"mx":1.18,"ap":4.88,"rm":3.98},"H-E-B":{"cb":3.49,"ct":3.22,"bd":1.27,"gb":5.99,"ps":2.89,"eg":2.66,"bb":0.92,"pb":0.92,"ch":0.92,"kb":0.92,"dt":1.08,"xt":2.02,"cd":1.97,"mz":1.97,"bu":3.99,"cf":2.99,"av":0.88,"ca":1.97,"bc":1.77,"bk":1.98,"su":1.21,"ft":1.34,"ro":1.38,"to":1.96,"bn":2.48,"ds":1.28},"Kroger":{"cb":3.89,"ct":4.49,"gb":7.29,"gt":3.99,"pc":4.29,"eg":1.79,"mi":3.69,"bu":3.29,"mx":1.29,"dt":1.0,"fl":2.59,"pa":1.32,"bb":0.89,"pb":0.89,"kb":0.89,"ch":0.89,"wb":0.89,"cd":1.99,"mz":1.99,"pn":3.04,"ba":0.59,"bs":1.79},"Aldi":{"cb":2.82,"ct":1.51,"gb":4.75,"pc":3.21,"sh":7.25,"ti":4.83,"gt":4.01,"eg":1.57,"ba":0.47,"ap":4.01,"lm":0.52,"av":0.63,"to":2.0,"on":3.21,"po":4.01,"ca":1.47,"bp":1.01,"C2":0.63,"rm":2.81,"sp":2.0,"bc":1.59,"ga":0.47,"ce":1.44,"mi":2.7,"bu":3.5,"gy":2.65,"cd":2.24,"mz":1.93,"pm":4.04,"rc":5.22,"br":2.6,"pa":1.08,"fl":2.6,"su":1.73,"ol":3.04,"pn":2.6,"ho":3.92,"dt":0.88,"tp":0.67,"ch":0.78,"bb":0.76,"kb":0.76,"tu":0.88,"bk":1.97,"ms":2.24,"bs":1.6,"ft":1.6,"oa":4.25,"mx":0.84,"my":4.34},"La Michoacana":{"cb":3.49,"gb":6.49,"bd":1.79,"ps":3.69,"ba":1.46,"li":1.14,"av":2.99,"tt":1.35}},"date":"2026-12-26"},OLD={"ground turkey": "gt", "black beans, drained": "bb", "diced tomatoes": "dt", "onion, chopped": "on", "chili powder": "cp", "water": "", "dry rice": "rc", "boneless chicken thighs": "ct", "potatoes, 1-inch chunks": "po", "broccoli, in florets": "bc", "oil": "ol", "garlic powder": "gp", "paprika": "pk", "brown lentils, rinsed": "le", "carrots, sliced": "ca", "cumin": "cu", "lemon": "lm", "cold cooked rice": "cr", "eggs, beaten": "eg", "frozen peas and carrots": "mx", "soy sauce": "so", "green onions, sliced": "gr", "corn tortillas": "tt", "shredded cabbage": "cg", "shredded cheddar": "cd", "salsa": "ss", "lime": "li", "pasta": "pa", "tuna, drained": "tu", "white beans, drained": "wb", "spinach": "sp", "garlic, sliced": "ga"};R.forEach(r=>r.ing.forEach(i=>{if(!i[4])i[4]=OLD[i[2]]||''}));
+const CAT={chili:'t',chicken:'c',lentil:'s',rice:'v',taco:'v',pasta:'f'};R.forEach(x=>{if(CAT[x.id])x.cat=CAT[x.id]});R.sort((a,b)=>a.name<b.name?-1:1);
+const $=i=>document.getElementById(i),KEY='kitchen-screen-1';
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),MINE='kitchen-recipes-1';
+let mine=[],page='',cat='',pg=0,find='',editing=null,full=false;
+try{const o=JSON.parse(localStorage.getItem(MINE));if(Array.isArray(o))mine=o}catch(e){}
+let s={r:null,step:-1,serv:4,on:[],timers:[]};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.timers))s=Object.assign(s,o)}catch(e){}
+
+/* ---- your own recipes: turns typed lines into the same shape as the list above ---- */
+const FR={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125,'⅜':.375,'⅝':.625,'⅞':.875};
+const num=x=>x.replace(/[½¼¾⅓⅔⅛⅜⅝⅞]/g,c=>' '+FR[c]).trim().split(/\s+/).reduce((a,p)=>{const q=p.split('/');return a+(q[1]?q[0]/q[1]:+p)},0);
+const UNIT=/^(lbs?|pounds?|oz|ounces?|cups?|tbsp|tablespoons?|tsp|teaspoons?|cans?|cloves?|heads?|g|kg|ml|l|bags?|packs?|slices?|pinch)\b\.?\s*(?:of\s+)?/i;
+const ingLine=(l,n)=>{let c=null;l=l.replace(/[,;]?\s*\$\s*(\d+(?:\.\d+)?|\.\d+)\s*$/,(m,v)=>{c=+v*4/n;return''}).trim();
+ let a=0,u='';const m=l.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+\s*[½¼¾⅓⅔⅛⅜⅝⅞]?|[½¼¾⅓⅔⅛⅜⅝⅞])\s*/);
+ if(m){const v=num(m[1]);if(isFinite(v)){a=v*4/n;l=l.slice(m[0].length)}}
+ const k=a&&l.match(UNIT);if(k&&l.length>k[0].length){u=k[1];l=l.slice(k[0].length)}return[a,u,l,c]};
+const lines=x=>x.split('\n').map(l=>l.trim()).filter(Boolean);
+const make=m=>{const ing=lines(m.ing).map(l=>ingLine(l,m.serv));
+ const steps=lines(m.steps).map(l=>{const x=l.replace(/^\d+[.)]\s+/,''),q=x.match(/(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s*(min|hour|hr)/i),p={t:x};
+  if(q){p.min=Math.max(1,+q[1]*(q[2].toLowerCase()==='min'?1:60));p.n=x.split(/\s+/).slice(0,2).join(' ').replace(/[^\w\s]$/,'')}
+  const use=ing.map((i,k)=>{const w=i[2].split(',')[0].trim().split(/\s+/).pop().toLowerCase().replace(/(es|s)$/,'').replace(/[^a-z]/g,'');return w.length>2&&new RegExp('\\b'+w).test(x.toLowerCase())?k:-1}).filter(k=>k>=0);if(use.length)p.use=use;return p});
+ const h=[...m.name].reduce((a,c)=>a+c.charCodeAt(0),0),A=[['#a5331f',['#2a1a18','#e8b04a','#d9583a'],'#7cae3b'],['#f3e3c0',['#c9792b','#e9b84f','#3f7d35'],'#3f7d35'],['#efc766',['#33201c','#a63a86','#d8402a'],'#59a03d']];
+ return{id:m.id,name:m.name,time:m.time,art:A[h%3],ing,steps,cat:'m1',mine:true}};
+const STOCK=R.slice(),reload=()=>{R.length=0;mine.forEach(m=>R.push(make(m)));STOCK.forEach(x=>R.push(x))};
+reload();if(!R.some(r=>r.id===s.r)){s.r=null;s.step=-1}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const rec=()=>R.find(r=>r.id===s.r);
+/* ---- prices: your own first, then the store's, then the estimate ---- */
+const STORES=Object.keys(PR.st),PKEY='kitchen-prices-1';let sp={store:'Walmart',own:{}};
+try{const o=JSON.parse(localStorage.getItem(PKEY));if(o&&STORES.includes(o.store)&&o.own)sp=o}catch(e){}
+/* newer prices from the website, kept for when the screen is offline */
+let when=PR.date;const FEED='https://arauzatech.com/recipes/prices.json',FKEY='kitchen-feed-1';
+const feed=o=>{if(!o||typeof o.updated!=='string'||!/^\d{4}-\d\d-\d\d$/.test(o.updated)||o.updated<when||!o.stores)return false;STORES.forEach(x=>{const n=o.stores[x];if(n)Object.keys(n).forEach(c=>{if(PR.pk[c]&&typeof n[c]==='number'&&n[c]>0&&n[c]<500)PR.st[x][c]=n[c]})});when=o.updated;return true};
+try{feed(JSON.parse(localStorage.getItem(FKEY)))}catch(e){}
+const pull=()=>{if(!window.fetch)return;fetch(FEED,{cache:'no-cache'}).then(x=>x.ok?x.json():null).then(o=>{if(feed(o)){try{localStorage.setItem(FKEY,JSON.stringify(o))}catch(e){}if(!page&&!s.r&&$('cards'))cards()}}).catch(()=>{})};
+const own=c=>(sp.own[sp.store]||{})[c],pack=c=>own(c)!=null?own(c):PR.st[sp.store][c]!=null?PR.st[sp.store][c]:PR.pk[c][3];
+const cost=i=>i[4]&&PR.pk[i[4]]?i[0]*pack(i[4])/PR.pk[i[4]][2]:i[3];
+const per=r=>r.ing.some(i=>i[3]==null)?'':'$'+(r.ing.reduce((a,i)=>a+cost(i),0)/4).toFixed(2);
+const amt=i=>{if(!i[0])return'';const x=i[0]*s.serv/4;let w=Math.floor(x+.02),f=x-w;const F=[[0,''],[.125,'⅛'],[.25,'¼'],[.333,'⅓'],[.375,'⅜'],[.5,'½'],[.625,'⅝'],[.667,'⅔'],[.75,'¾'],[.875,'⅞'],[1,'+']];
+ let b=F.reduce((a,c)=>Math.abs(c[0]-f)<Math.abs(a[0]-f)?c:a)[1];if(b==='+'){w++;b=''}
+ let u=i[1];if(/^(can|cup|head|clove)s?$/.test(u))u=u.replace(/s$/,'')+(x>1?'s':'');return((w||'')+b+' '+u).trim()};
+const plate=a=>{let o='';for(let k=0;k<26;k++){const g=k*2.4,d=7+k*1.55,x=100+Math.cos(g)*d,y=74+Math.sin(g)*d;o+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="5.5" fill="${a[1][k%3]}" transform="rotate(${k*47%180} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}
+ return`<svg viewBox="0 0 200 150" aria-hidden="true"><ellipse cx="104" cy="82" rx="71" ry="67" fill="#000" opacity=".16"/><circle cx="100" cy="74" r="70" fill="#fff"/><circle cx="100" cy="74" r="58" fill="#e9e4e2"/><circle cx="100" cy="74" r="54" fill="${a[0]}"/>${o}<path d="M100 74q-22-8-20-26 20 2 20 26q4-22 24-22-2 20-24 22" fill="${a[2]}"/><path d="M43 50a62 62 0 0 1 32-33" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/></svg>`};
+const draw=()=>{const r=rec(),cook=r&&s.step>=0;$('home').hidden=!r;$('nav').hidden=!cook;
+ $('title').textContent=r?r.name:'What’s for dinner?';$('cost').textContent=r&&per(r)&&!page?per(r)+' a serving':'';$('act').hidden=!!page||cook;$('pr').hidden=!!r||!!page;$('act').textContent=r?'Send to phone':'Add recipe';if(page){$('nav').hidden=true;$('home').textContent='Back';$('home').hidden=false;$('title').textContent=page==='prices'?'Prices':page==='add'?(editing?'Edit recipe':'Add recipe'):r.name;page==='prices'?priceView():page==='add'?formView():page==='list'?listView():qrView();$('view').scrollTop=0;save();return}
+ $('home').textContent='All meals';
+ if(!r)browse();
+ else if(!cook)$('view').innerHTML=`<div class="prep"><div class="side">${plate(r.art)}<div class="serv"><button data-s="-1" aria-label="Fewer servings">−</button>${s.serv} serving${s.serv>1?'s':''}<button data-s="1" aria-label="More servings">+</button></div><button class="go" data-go>Start cooking</button></div><div class="list">${r.ing.map((i,k)=>`<button data-i="${k}" aria-pressed="${s.on.includes(k)}" class="${s.on.includes(k)?'on':''}"><i>${s.on.includes(k)?'✓':''}</i><b>${esc(amt(i))}</b><span>${esc(i[2])}</span></button>`).join('')}${r.mine?'<button data-edit>Edit this recipe</button>':`<p class="note" style="padding:12px 0">Cost uses ${sp.store} prices. ${r.ing.filter(i=>i[4]&&src(i[4])==='Estimate').length} of ${r.ing.filter(i=>i[4]).length} ingredients are estimates.</p>`}${s.serv!==4?'<p class="note" style="padding:12px 0">Timers are set for 4 servings. Check doneness, since batch size changes cooking time.</p>':''}</div></div>`;
+ else{const p=r.steps[s.step];$('view').innerHTML=`<div class="step"><p>${esc(p.t)}</p>${p.use?`<div class="need">${p.use.map(k=>`<span><b>${esc(amt(r.ing[k]))}</b> ${esc(r.ing[k][2])}</span>`).join('')}</div>`:''}${p.min?`<button class="start" data-t>Start ${mins(p.min)} timer</button>`:''}</div>`;
+  $('pos').textContent=`Step ${s.step+1} of ${r.steps.length}`;$('back').textContent=s.step?'Back':'Ingredients';$('next').textContent=s.step===r.steps.length-1?'Finish':'Next step'}
+ $('view').scrollTop=0;save()};
+const CATS=[['','All'],['m1','Mine'],['c','Chicken'],['m','Beef and pork'],['t','Turkey'],['f','Fish'],['v','Meatless'],['s','Soups'],['b','Breakfast']];
+const hits=()=>{const w=find.toLowerCase().split(/\s+/).filter(Boolean);return R.filter(r=>(!cat||r.cat===cat)&&w.every(q=>(r.name+' '+r.ing.map(i=>i[2]).join(' ')).toLowerCase().includes(q)))};
+const browse=()=>{if(cat==='m1'&&!mine.length)cat='';$('view').innerHTML=`<div class="bar"><input id="find" type="search" placeholder="Search" aria-label="Search meals or ingredients" value="${esc(find)}"><div class="chips">${CATS.filter(c=>c[0]!=='m1'||mine.length).map(c=>`<button data-cat="${c[0]}" aria-pressed="${c[0]===cat}">${c[1]}</button>`).join('')}</div></div><div id="cards"></div>`;cards();const c=document.querySelector('.chips [aria-pressed=true]');if(c)c.parentNode.scrollLeft=c.offsetLeft-c.parentNode.offsetLeft-60};
+const cards=()=>{const h=hits(),n=Math.max(1,Math.ceil(h.length/6));pg=Math.min(Math.max(0,pg),n-1);
+ $('cards').innerHTML=(h.length?'<div class="grid">'+h.slice(pg*6,pg*6+6).map(r=>`<button class="card" data-r="${esc(r.id)}">${plate(r.art)}<strong>${esc(r.name)}</strong><span>${per(r)?`<em>${per(r)}</em> a serving, `:''}${mins(r.time)}</span></button>`).join('')+'</div>':'<p class="none">No meals match. Try one ingredient, like beans.</p>')+`<div class="pager"><button data-pg="-1" ${pg?'':'disabled'}>Previous</button><span>${h.length} meal${h.length===1?'':'s'}, page ${pg+1} of ${n}, ${sp.store} prices</span><button data-pg="1" ${pg<n-1?'':'disabled'}>Next</button></div>`};
+const mins=m=>m<120?m+' min':Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':'');
+let pf='';const src=c=>own(c)!=null?'Yours':PR.st[sp.store][c]!=null?'Online':'Estimate';
+const rows=()=>{const w=pf.toLowerCase();$('plist').innerHTML=Object.keys(PR.pk).filter(c=>PR.pk[c][0].toLowerCase().includes(w)).sort((a,b)=>PR.pk[a][0].toLowerCase()<PR.pk[b][0].toLowerCase()?-1:1).map(c=>`<label class="pw"><span><b>${esc(PR.pk[c][0])}</b> ${esc(PR.pk[c][1])}</span><em class="${src(c)}">${src(c)}</em><input id="p_${c}" data-p="${c}" type="number" inputmode="decimal" step="0.01" min="0" value="${pack(c).toFixed(2)}" aria-label="${esc(PR.pk[c][0])} price in dollars"></label>`).join('')||'<p class="none">No ingredient matches.</p>'};
+const priceView=()=>{$('view').innerHTML=`<div class="bar"><input id="pfind" type="search" placeholder="Search" aria-label="Search ingredients" value="${esc(pf)}"><div class="chips">${STORES.map(x=>`<button data-st="${x}" aria-pressed="${x===sp.store}">${x}</button>`).join('')}</div></div><p class="note" style="padding:8px 20px 0">Type what you paid for the package. Every recipe updates. Clear a box to undo. Online prices last updated ${when}. Some are averages, so check your store.</p><div id="plist"></div>`;rows()};
+const savep=()=>{try{localStorage.setItem(PKEY,JSON.stringify(sp))}catch(e){}};
+const formView=()=>{const m=editing||{name:'',time:30,serv:4,ing:'',steps:''};$('view').innerHTML=`<form autocomplete="off"><div class="three"><label>Name<input id="fn" maxlength="60" value="${esc(m.name)}"></label><label>Minutes<input id="ft" type="number" min="1" value="${esc(m.time)}"></label><label>Servings<input id="fs" type="number" min="1" value="${esc(m.serv)}"></label></div>
+<label>Ingredients <small>one per line, price last if you know it</small><textarea id="fi" placeholder="1 lb ground turkey $4.50&#10;2 cans black beans $1.80">${esc(m.ing)}</textarea></label><label>Steps <small>one per line, minutes become a timer</small><textarea id="fp" placeholder="Brown the turkey for 8 minutes&#10;Add the beans">${esc(m.steps)}</textarea></label>
+<div class="btns"><button type="button" class="go" data-save>Save recipe</button>${editing?'<button type="button" class="plain" data-del>Delete</button>':''}<p id="fe" role="alert"></p></div></form>`};
+const saveForm=()=>{const v=i=>$(i).value.trim(),n=+v('fs'),t=+v('ft'),bad=!v('fn')?'Add a name.':!(t>0&&n>0)?'Minutes and servings must be above 0.':!v('fi')?'Add at least one ingredient.':!v('fp')?'Add at least one step.':'';
+ if(bad){$('fe').textContent=bad;return}
+ const m={id:editing?editing.id:'m'+Date.now(),name:v('fn'),time:Math.round(t),serv:n,ing:v('fi'),steps:v('fp')},next=editing?mine.map(x=>x.id===m.id?m:x):[m].concat(mine);
+ try{localStorage.setItem(MINE,JSON.stringify(next))}catch(e){$('fe').textContent='Could not save on this device.';return}
+ mine=next;reload();s.r=m.id;s.step=-1;s.on=[];page='';editing=null;draw()};
+/* The code is a short web link. To move the phone page to your own site, change LINK. */
+const LINK='https://arauzatech.com/recipes/';
+const qrView=()=>{const r=rec();let url='',img='';
+ if(!r.mine){url=LINK+'#list-'+r.id+'--'+s.serv+(s.on.length?'--'+s.on.join('-'):'');const q=qrcode(0,'M');q.addData(url);q.make();const px=Math.max(3,Math.floor(Math.min(innerWidth-48,innerHeight-90)/(q.getModuleCount()+8)));img=`<img alt="QR code" data-u="${esc(url)}" style="width:${px*(q.getModuleCount()+8)}px;height:auto" src="${q.createDataURL(px,px*4)}">`}
+ $('view').innerHTML=`<div class="qr">${img}<div><h2>${img?'Scan with your phone camera':'Take a photo of the ingredient list'}</h2><p>${img?`Tap the link that pops up. It opens this shopping list for ${s.serv} serving${s.serv>1?'s':''}, plus the steps.`:'Recipes you added are saved only on this screen, so a phone can’t open them by link.'}</p></div></div>`};
+const listView=()=>{const r=rec();$('view').innerHTML=`<div class="list">${r.ing.map((i,k)=>i[2]==='water'?'':`<button data-i="${k}" aria-pressed="${s.on.includes(k)}" class="${s.on.includes(k)?'on':''}"><i>${s.on.includes(k)?'✓':''}</i><b>${esc(amt(i))}</b><span>${esc(i[2])}</span></button>`).join('')}<p class="note" style="padding:12px 0">For ${s.serv} serving${s.serv>1?'s':''}. Check things off as you shop.</p><button class="cp" data-copy>Copy list</button><h2 style="margin-top:20px">Steps</h2><ol>${r.steps.map(p=>`<li>${esc(p.t)}</li>`).join('')}</ol></div>`};
+const fromLink=()=>{const m=location.hash.match(/^#list-([a-z0-9-]+?)--(\d+)(?:--([\d-]+))?$/),r=m&&R.find(x=>x.id===m[1]);if(!r)return;
+ if(s.h!==location.hash){s.h=location.hash;s.r=r.id;s.step=-1;s.serv=Math.min(12,Math.max(1,+m[2]));s.on=m[3]?m[3].split('-').map(Number).filter(k=>k<r.ing.length):[]}
+ if(s.r===r.id)page='list'};
+/* timers use end times, so they stay right after a reload */
+let ac,last=0;const wake=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}};
+const beep=()=>{if(!ac)return;[0,.22,.44].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(.35,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.18);o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.2)})};
+const left=t=>t.paused!=null?t.paused:t.end-Date.now();
+const fmt=ms=>{const n=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),z=x=>('0'+x).slice(-2);return h?h+':'+z(m)+':'+z(n%60):m+':'+z(n%60)};
+let sig='';
+const tick=()=>{const k=s.timers.map(t=>t.id+(left(t)<=0)+(t.paused!=null)).join();
+ if(k!==sig){sig=k;$('dock').hidden=!s.timers.length;$('dock').innerHTML=s.timers.map(t=>{const d=left(t)<=0;return`<div class="t ${d?'ring':''}"><span>${esc(t.n)}</span><b data-c="${t.id}"></b>${d?'':`<button data-a="pause" data-id="${t.id}">${t.paused!=null?'Resume':'Pause'}</button>`}<button data-a="add" data-id="${t.id}">+1 min</button><button data-a="off" data-id="${t.id}">${d?'Stop':'Cancel'}</button></div>`}).join('');
+  $('say').textContent=s.timers.filter(t=>left(t)<=0).map(t=>t.n+' timer is done').join('. ')}
+ s.timers.forEach(t=>{const e=document.querySelector(`[data-c="${t.id}"]`);if(e)e.textContent=left(t)<=0?'Done':fmt(left(t))});
+ if(s.timers.some(t=>left(t)<=0)&&Date.now()-last>1800){last=Date.now();beep()}};
+document.addEventListener('click',e=>{wake();const b=e.target.closest('button');if(!b)return;const d=b.dataset,r=rec();
+ if(b.id==='pr'){page='prices';pf='';draw()}
+ else if(d.st){sp.store=d.st;savep();priceView()}
+ else if('cat'in d){cat=d.cat;pg=0;browse()}
+ else if(d.pg){pg+=+d.pg;cards();$('view').scrollTop=0}
+ else if(d.r){s.r=d.r;s.step=-1;s.on=[];s.serv=4;draw()}
+ else if(d.s){s.serv=Math.min(12,Math.max(1,s.serv+ +d.s));draw()}
+ else if(d.i){const k=+d.i;s.on=s.on.includes(k)?s.on.filter(x=>x!==k):s.on.concat(k);const y=$('view').scrollTop;draw();$('view').scrollTop=y}
+ else if('go'in d){s.step=0;draw()}
+ else if('t'in d){const p=r.steps[s.step];s.timers.push({id:Date.now(),n:p.n,end:Date.now()+p.min*6e4});b.textContent='Timer started';b.disabled=true;save();tick()}
+ else if(d.a){const t=s.timers.find(t=>t.id===+d.id);if(!t)return;
+  if(d.a==='off')s.timers=s.timers.filter(x=>x!==t);
+  else if(d.a==='add'){if(t.paused!=null)t.paused+=6e4;else t.end=Math.max(t.end,Date.now())+6e4}
+  else if(t.paused!=null){t.end=Date.now()+t.paused;delete t.paused}else t.paused=left(t);
+  save();tick()}
+ else if('copy'in d){const x=r.name+'\n'+r.ing.filter((i,k)=>i[2]!=='water'&&!s.on.includes(k)).map(i=>'- '+(amt(i)+' '+i[2]).trim()).join('\n');const ok=()=>{b.textContent='Copied'},no=()=>{b.textContent='Could not copy'};try{navigator.clipboard.writeText(x).then(ok,no)}catch(e){no()}}
+ else if(b.id==='act'){if(r){page='qr';full=false}else{page='add';editing=null}draw()}
+ else if('edit'in d){editing=mine.find(m=>m.id===s.r);page='add';draw()}
+ else if('save'in d)saveForm();
+ else if('del'in d){if(!d.sure){d.sure=1;b.textContent='Tap again to delete';return}const n=mine.filter(m=>m.id!==editing.id);try{localStorage.setItem(MINE,JSON.stringify(n))}catch(e){}mine=n;reload();s.r=null;page='';editing=null;draw()}
+ else if(d.q){full=d.q==='1';draw()}
+ else if(b.id==='home'&&page){page='';editing=null;draw()}
+ else if(b.id==='home'){s.r=null;s.step=-1;draw()}
+ else if(b.id==='back'){s.step--;draw()}
+ else if(b.id==='next'){if(s.step<r.steps.length-1)s.step++;else{s.r=null;s.step=-1}draw()}});
+document.addEventListener('keydown',e=>{if(s.step<0)return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('back').click()});
+document.addEventListener('change',e=>{const c=e.target.dataset.p;if(!c)return;const o=sp.own[sp.store]=sp.own[sp.store]||{},v=e.target.value;if(v===''||!(+v>=0))delete o[c];else o[c]=+v;savep();e.target.value=pack(c).toFixed(2);const t=e.target.previousElementSibling;t.textContent=t.className=src(c)});
+document.addEventListener('input',e=>{if(e.target.id==='pfind'){pf=e.target.value;rows()}if(e.target.id==='find'){find=e.target.value;pg=0;cards()}});
+document.addEventListener('submit',e=>e.preventDefault());
+pull();setInterval(pull,216e5);fromLink();addEventListener('hashchange',()=>{fromLink();draw()});
+draw();tick();setInterval(tick,250);
+}
+</script></body></html>

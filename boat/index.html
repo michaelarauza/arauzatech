@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boat hours</title>
+<meta name="claude:search" content="Boat engine hour meter and maintenance tracker. GPS notices movement, asks if you are on the boat, times the trip and counts down to the 100-hour service. A large teal and white dashboard gauge shows hours since service, with a maintenance list, service log and trip history. Also: boat maintenance log, engine hours tracker, Hobbs meter.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Boat hours">
+<meta name="theme-color" content="#00566b">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#00566b,#062f3b);--deep:light-dark(#003f50,#041f28);--bg:light-dark(#fff,#0a1a20);--ink:light-dark(#0b2229,#eaf4f6);--mute:light-dark(#4b636b,#a3bac1);--line:light-dark(#cddade,#25424c);--field:light-dark(#edf4f5,#122a32);--red:light-dark(#d3270f,#ff6a50);--btn:light-dark(#00566b,#8ed8e8);--btnink:light-dark(#fff,#04222b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3,.num,button{font-family:"Barlow Semi Condensed","Avenir Next Condensed",system-ui,sans-serif;line-height:1.1;margin:0}
+h2{font-size:32px;font-weight:700}h3{font-size:20px;font-weight:600}p{margin:0}
+.num{font-variant-numeric:tabular-nums;font-weight:700}.mute{color:var(--mute)}.red{color:var(--red);font-weight:600}
+.w{max-width:680px;margin:auto;padding-inline:max(18px,env(safe-area-inset-left,0px))}
+button{font-size:18px;font-weight:600;min-height:48px;padding:10px 18px;border:0;border-radius:8px;background:var(--btn);color:var(--btnink);cursor:pointer}
+button.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--mute)}
+button.txt{background:none;color:var(--btn);padding:8px 0;min-height:44px;font-size:17px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label{display:block;font-weight:500;font-size:15px}
+input,select,textarea{display:block;width:100%;font:16px Barlow,system-ui,sans-serif;min-height:46px;margin-top:4px;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.row{display:flex;gap:10px;flex-wrap:wrap}.stackf{display:grid;gap:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--sea);color:#fff;padding-top:env(safe-area-inset-top,0px)}
+header .w{padding-block:14px 26px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:28px;font-weight:700;overflow-wrap:anywhere}
+#gps{background:#fff;color:#00323f;font-size:15px;min-height:44px;padding:6px 14px;border-radius:22px;flex:none}
+#gauge{display:block;width:min(100%,390px);margin:6px auto 0}
+#gauge text{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
+#left{text-align:center;font-size:21px;font-weight:600}#left b{font-size:30px}
+#go{width:100%;max-width:420px;display:block;margin:16px auto 0;background:#fff;color:#00323f;min-height:58px;font-size:22px}
+#live{background:var(--deep);border-radius:12px;padding:16px;margin-top:16px}
+#live .big{font-size:52px;line-height:1}#live .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0;gap:8px;font-size:14px}
+#live .three b{display:block;font-size:24px}#live button{flex:1;background:#fff;color:#00323f}#live button.alt{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+</style>
+<header><div class="w">
+ <div class="top"><h1 id="name">Boat hours</h1><button id="gps">Turn on GPS</button></div>
+ <svg id="gauge" viewBox="0 0 400 330" role="img" aria-label="Hours since service"></svg>
+ <p id="left"></p>
+ <button id="go">Start engine timer</button>
+ <div id="live" hidden></div>
+</div></header>
+
+<style>
+main .w{padding-block:26px}
+.item{padding:16px 0;border-bottom:1px solid var(--line)}
+.item .top{align-items:start}.item .top button{flex:none;min-height:44px;font-size:16px;padding:8px 14px}
+.bar{height:8px;background:var(--field);border-radius:4px;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--btn);border-radius:4px}.bar.r i{background:var(--red)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+#setup{background:var(--field);border-radius:12px;padding:18px;margin-bottom:26px}
+.note{background:var(--field);border-radius:8px;padding:12px 14px;margin-bottom:18px}
+</style>
+<main>
+<section id="v-home"><div class="w">
+ <form id="setup" class="stackf"><h2>Set up your boat</h2>
+  <label>Boat name<input id="s-name" autocomplete="off" placeholder="Boat name"></label>
+  <div class="two"><label>Engine hours now<input id="s-h" inputmode="decimal" placeholder="0"></label><label>Hours at last service<input id="s-l" inputmode="decimal" placeholder="0"></label></div>
+  <label>Date of last service (optional)<input id="s-d" type="date"></label>
+  <button>Save</button></form>
+ <p id="msg" class="note" hidden></p>
+ <h2>Coming up</h2><div id="next"></div>
+</div></section>
+<section id="v-care" hidden><div class="w">
+ <div class="head"><h2>Maintenance</h2><button id="add" class="alt">Add item</button></div>
+ <p class="mute">Starter intervals are typical ones. Your engine and drive manual wins, so edit any that differ.</p>
+ <div id="items"></div><h2 style="margin-top:34px">Service log</h2><div id="log"></div>
+</div></section>
+<section id="v-trips" hidden><div class="w">
+ <div class="head"><h2>Trips</h2><button id="addtrip" class="alt">Add trip</button></div>
+ <p id="tot" class="mute"></p><div id="trips"></div>
+</div></section>
+<section id="v-set" hidden><div class="w stackf">
+ <h2>Settings</h2>
+ <label>Boat name<input id="c-name" autocomplete="off"></label>
+ <label>Engine hours now (match your dash meter)<input id="c-h" inputmode="decimal"></label>
+ <div class="two"><label>Speed in<select id="c-unit"><option value="mph">mph</option><option value="kn">knots</option></select></label>
+ <label>Ask me above<select id="c-thr"><option value="4">4 mph</option><option value="6">6 mph</option><option value="10">10 mph</option><option value="15">15 mph</option></select></label></div>
+ <div class="note"><h3>Try the GPS question</h3><p>Runs a pretend boat ride for you. Nothing is saved.</p><button id="demo" class="txt">Start pretend ride</button></div>
+ <div class="note"><h3>Keep the app open while you ride</h3><p>A web app loses GPS when the phone locks or you switch apps. The screen is kept on during a trip where the phone allows it. If the app does get closed, it asks about the missing time when you come back.</p></div>
+ <h3>Backup</h3><p class="mute">Your hours live only on this phone. Copy a backup into Notes now and then.</p>
+ <button id="copy" class="alt">Copy backup</button>
+ <label>Restore: paste a backup here<textarea id="paste" rows="3"></textarea></label>
+ <button id="restore" class="alt">Restore from backup</button>
+</div></section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+nav .w{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:6px}
+nav button{background:none;color:var(--mute);font-size:16px;padding:8px 2px;min-height:60px;border-radius:0;border-top:4px solid transparent}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--red)}
+dialog{width:min(480px,calc(100% - 24px));border:0;border-radius:16px;padding:22px;background:var(--bg);color:var(--ink);max-height:88dvh;overflow:auto}
+dialog::backdrop{background:#001c25b8}
+#ask{margin-bottom:max(16px,env(safe-area-inset-bottom,0px))}#ask h2{font-size:36px}#ask button{min-height:60px;font-size:21px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px}.chk input{width:24px;min-height:24px;height:24px;margin:0;flex:none;accent-color:var(--btn)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 16px;display:flex;gap:16px;align-items:center;width:max-content;max-width:calc(100% - 24px);z-index:3;min-height:48px}
+#toast button{background:none;color:inherit;text-decoration:underline;padding:4px}
+</style>
+<nav><div class="w"><button data-v="home">Home</button><button data-v="care">Maintenance</button><button data-v="trips">Trips</button><button data-v="set">Settings</button></div></nav>
+<dialog id="ask"></dialog><dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='boat-hours-v1',HR=36e5,MIN=6e4,DAY=864e5;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const pad=n=>String(n).padStart(2,'0'),iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const num=(v,d=0)=>{const n=parseFloat(String(v).replace(/,/g,''));return isFinite(n)&&n>=0?n:d};
+const day=s=>new Date(s+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const hm=ms=>{const m=Math.round(ms/MIN);return m<60?m+' min':Math.floor(m/60)+' h '+pad(m%60)+' min'};
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1e3));return Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+const fresh=()=>({v:1,name:'',base:0,setup:false,gps:false,unit:'mph',thr:4,trips:[],log:[],active:null,items:[
+ {id:'svc',name:'100-hour service',every:100,months:12,lastH:0,lastD:'',tasks:['Engine oil and filter','Drive / lower unit gear lube','Fuel filter / water separator','Grease prop shaft and fittings','Check anodes','Check belts, hoses and bellows','Check battery and terminals','Check prop for damage']},
+ {id:'imp',name:'Water pump impeller',every:300,months:36,lastH:0,lastD:''},
+ {id:'plug',name:'Spark plugs',every:300,months:36,lastH:0,lastD:''}]});
+let S=fresh();
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.v===1)S={...S,...x}}catch{}
+let act=S.active,demo=null,view='home',stored=true;
+const save=()=>{S.active=act&&!act.demo?act:null;try{localStorage.setItem(KEY,JSON.stringify(S));stored=true}catch{stored=false}};
+
+// hours
+const el=(a=act,t=Date.now())=>a?a.ms+(a.run?Math.max(0,t-a.run):0):0;
+const sum=()=>S.trips.reduce((n,t)=>n+t.ms,0)/HR;
+const H=()=>S.base+sum()+(act&&!act.demo?el()/HR:0);
+const setH=h=>{S.base=h-sum()-(act&&!act.demo?el()/HR:0)};
+const sp=m=>S.unit==='kn'?m*.868976:m;
+
+function status(i){
+ const left=i.every?i.every-(H()-i.lastH):Infinity;let dl=Infinity,due='';
+ if(i.months&&i.lastD){const d=new Date(i.lastD+'T12:00'),n=d.getDate();d.setMonth(d.getMonth()+i.months);if(d.getDate()!==n)d.setDate(0);due=iso(d);dl=Math.round((d-new Date(iso(Date.now())+'T12:00'))/DAY)}
+ const over=left<=0||dl<=0,soon=!over&&(left<=Math.min(10,i.every*.1||10)||dl<=30);
+ const pct=Math.max(i.every?1-left/i.every:0,dl<Infinity?1-dl/(i.months*30.4):0);
+ const parts=[];
+ if(i.every)parts.push(left<=0?(-left).toFixed(1)+' h overdue':left.toFixed(1)+' h left');
+ if(due)parts.push((dl<=0?'was due ':'or by ')+day(due));
+ return{left,over,soon,pct:Math.min(1,Math.max(0,pct)),text:parts.join(', ')||'No date set'};
+}
+
+// gauge
+function gauge(){
+ const i=S.items.find(x=>x.id==='svc')||S.items[0],E=i?.every||100,used=i?Math.max(0,H()-i.lastH):0;
+ const P=(f,r)=>{const a=(-225+270*f)*Math.PI/180;return[200+r*Math.cos(a),182+r*Math.sin(a)]},pt=(f,r)=>P(f,r).map(n=>n.toFixed(1)).join(' ');
+ const arc=(a,b,r)=>`M${pt(a,r)}A${r} ${r} 0 ${(b-a)*270>180?1:0} 1 ${pt(b,r)}`;
+ let s='<defs><linearGradient id="bz" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7fafa"/><stop offset="1" stop-color="#8fa3a9"/></linearGradient></defs><circle cx="200" cy="170" r="160" fill="url(#bz)"/><circle cx="200" cy="170" r="148" fill="#fdfefe"/>';
+ s=s.replaceAll('cy="170"','cy="168"');s+='<g transform="translate(0 -14)">';
+ s+=`<path d="${arc(.9,1,130)}" fill="none" stroke="#d3270f" stroke-width="12"/>`;
+ for(let k=0;k<=50;k++){const f=k/50,m=k%5===0;s+=`<path d="M${pt(f,136)}L${pt(f,m?118:127)}" stroke="#0b2229" stroke-width="${m?3.5:1.5}"/>`;if(k%10===0){const[x,y]=P(f,98);s+=`<text x="${x}" y="${y+8}" text-anchor="middle" font-size="23" font-weight="700" fill="#0b2229">${+(E*f).toFixed(1)}</text>`}}
+ s+='<text x="200" y="136" text-anchor="middle" font-size="16" font-weight="600" fill="#3c545c">Hours since service</text>';
+ const f=Math.min(1.03,used/E);
+ s+=`<g transform="rotate(${-135+270*f} 200 182)"><path d="M195 200L198.500 70H201.500L205 200Z" fill="#d3270f"/></g><circle cx="200" cy="182" r="15" fill="#0b2229"/>`;
+ const d=(Math.floor(Math.min(H(),99999.9)*10+1e-6)+'').padStart(5,'0').split(''),W=22,x0=200-d.length*W/2;
+ s+=`<rect x="${x0-5}" y="208" width="${d.length*W+10}" height="36" rx="5" fill="#0b2229"/>`;
+ d.forEach((c,k)=>{const l=k===d.length-1;s+=`<rect x="${x0+k*W+1.5}" y="212" width="${W-3}" height="28" rx="2" fill="${l?'#d3270f':'#24414a'}"/><text x="${x0+k*W+W/2}" y="234" text-anchor="middle" font-size="23" font-weight="700" fill="#fff">${c}</text>`});
+ s+='<text x="200" y="266" text-anchor="middle" font-size="15" font-weight="600" fill="#3c545c">Engine hours</text></g>';
+ $('gauge').innerHTML=s;$('gauge').setAttribute('aria-label',`${used.toFixed(1)} hours since service, ${H().toFixed(1)} engine hours total`);
+ if(i){const t=status(i);$('left').innerHTML=t.over?`<b>${esc(i.name)} is due</b>`:`<b class="num">${t.left===Infinity?'':t.left.toFixed(1)+' h'}</b> to ${esc(i.name)}`}else $('left').textContent='';
+}
+
+const itemHTML=(i,full)=>{const t=status(i);return`<div class="item"><div class="top"><div><h3>${esc(i.name)}</h3><p class="mute">${[i.every&&'Every '+i.every+' h',i.months&&(i.every?'or ':'Every ')+i.months+' months'].filter(Boolean).join(' ')}</p></div><button data-done="${i.id}">Mark done</button></div><div class="bar ${t.over||t.soon?'r':''}"><i style="width:${t.pct*100}%"></i></div><p class="${t.over||t.soon?'red':''}">${t.over?'Due now: ':t.soon?'Soon: ':''}${t.text}</p>${full?`<button class="txt" data-edit="${i.id}">Edit</button>`:''}</div>`};
+
+function draw(){
+ $('name').textContent=S.name||'Boat hours';$('setup').hidden=S.setup;gauge();
+ const by=[...S.items].sort((a,b)=>status(b).pct-status(a).pct);
+ $('next').innerHTML=by.slice(0,3).map(i=>itemHTML(i)).join('')||'<p class="mute">No maintenance items yet. Add one under Maintenance.</p>';
+ $('items').innerHTML=S.items.map(i=>itemHTML(i,1)).join('');
+ $('log').innerHTML=S.log.map(l=>`<div class="item"><h3>${esc(l.name)}</h3><p>${day(l.d)} at ${l.h.toFixed(1)} h${l.cost?', $'+l.cost.toFixed(2):''}</p>${l.tasks?.length?`<p class="mute">${l.tasks.map(esc).join(', ')}</p>`:''}${l.note?`<p>${esc(l.note)}</p>`:''}<button class="txt" data-dellog="${l.id}">Delete</button></div>`).join('')||'<p class="mute" style="margin-top:8px">Nothing logged yet. Tap Mark done after a job and it lands here with the date and hours.</p>';
+ $('tot').textContent=S.trips.length?`${S.trips.length} trip${S.trips.length>1?'s':''}, ${sum().toFixed(1)} engine hours tracked`:'';
+ $('trips').innerHTML=S.trips.map(t=>`<div class="item"><div class="top"><div><h3>${new Date(t.start).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</h3><p class="mute">${[t.dist>.05&&sp(t.dist).toFixed(1)+(S.unit==='kn'?' nm':' mi'),t.max>0&&'top '+sp(t.max).toFixed(0)+' '+S.unit,t.manual&&'added by hand'].filter(Boolean).join(', ')}</p></div><b class="num" style="font-size:22px">${hm(t.ms)}</b></div><button class="txt" data-trip="${t.id}">Edit</button></div>`).join('')||'<p class="mute">No trips yet. Say yes when the app asks if you\'re on the boat, or start the timer yourself.</p>';
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',b.dataset.v===view);
+ for(const v of['home','care','trips','set'])$('v-'+v).hidden=v!==view;
+ live();chip();
+}
+function live(){
+ $('go').hidden=!!act;$('live').hidden=!act;if(!act)return;
+ if(!$('t-el'))$('live').innerHTML='<p id="t-st"></p><p class="num big" id="t-el"></p><div class="three"><p><b class="num" id="t-sp"></b>speed</p><p><b class="num" id="t-di"></b>distance</p><p><b class="num" id="t-mx"></b>top speed</p></div><div class="row"><button class="alt" id="t-pa"></button><button id="t-end">End trip</button></div>';
+ const g=gpsOn||demo;
+ $('t-st').textContent=(act.demo?'Pretend ride: ':'')+(act.run?'Engine time running':'Paused, not counting');$('t-el').textContent=clock(el());
+ $('t-sp').textContent=g&&speed!=null?sp(speed).toFixed(0)+' '+S.unit:'–';$('t-di').textContent=sp(act.dist).toFixed(1)+(S.unit==='kn'?' nm':' mi');$('t-mx').textContent=act.max?sp(act.max).toFixed(0)+' '+S.unit:'–';
+ $('t-pa').textContent=act.run?'Engine off':'Engine on';
+}
+function fillSet(){$('c-name').value=S.name;$('c-h').value=H().toFixed(1);$('c-unit').value=S.unit;$('c-thr').value=S.thr}
+
+// toast + undo
+let tt;function toast(m,undo){clearTimeout(tt);$('toast').innerHTML=`<span>${esc(m)}</span>${undo?'<button id="undo">Undo</button>':''}`;$('toast').hidden=false;
+ if(undo)$('undo').onclick=()=>{S=JSON.parse(undo);save();$('toast').hidden=true;fillSet();draw()};tt=setTimeout(()=>$('toast').hidden=true,undo?8000:4500)}
+const change=(m,f)=>{const b=JSON.stringify(S);f();save();draw();toast(m,b)};
+
+// the question
+let asking=null;
+const Q={
+ on:()=>['Are you on the boat?',`You're moving at ${sp(speed||0).toFixed(0)} ${S.unit}.`,[['Yes, track engine time',()=>start(moveSince||Date.now())],['No',()=>{snooze=Date.now()+HR;toast('OK. I\'ll ask again after an hour.')}],['Not today',()=>{const d=new Date();d.setHours(24,0,0,0);snooze=+d}]]],
+ still:()=>['Is the engine still running?','You\'ve stopped for a few minutes, so I paused the clock from when you stopped.',[['Engine is off',()=>{}],['Still idling, count it',()=>{act.run=act.off;act.off=null;idleOk=true}],['End trip',end]]],
+ again:()=>['Moving again. On the boat?','If you\'re towing it home, end the trip.',[['Yes, keep tracking',()=>{act.run=Math.max(moveSince||Date.now(),act.off||0);act.off=null;stillSince=null}],['No, end trip',()=>{snooze=Date.now()+HR;end()}]]],
+ gap:()=>[`The app was closed for ${hm(act.gap.to-act.gap.from)}`,'Was the engine running during that time?',[['Yes, count it',()=>{act.ms+=act.gap.to-act.gap.from;act.gap=null;act.run=Date.now()}],['No, but it\'s on now',()=>{act.gap=null;act.run=Date.now()}],['No, end trip',()=>{act.gap=null;end()}]]]
+};
+function ask(k){
+ if(asking===k)return;if($('dlg').open)$('dlg').close();
+ asking=k;const[h,p,b]=Q[k]();
+ $('ask').innerHTML=`<div class="stackf"><h2>${esc(h)}</h2><p>${esc(p)}</p>${b.map((x,i)=>`<button ${i?'class="alt"':''} data-i="${i}">${esc(x[0])}</button>`).join('')}</div>`;
+ $('ask').onclick=e=>{const i=e.target.dataset?.i;if(i==null)return;asking=null;$('ask').close();b[i][1]();save();draw()};
+ if(!$('ask').open)$('ask').showModal();try{navigator.vibrate?.([200,100,200])}catch{}
+}
+$('ask').addEventListener('cancel',e=>e.preventDefault());
+
+// trips
+let wake=null;const awake=async()=>{try{if(act&&document.visibilityState==='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch{}};
+function start(t){act={start:t,ms:0,run:t,last:Date.now(),dist:0,max:0,off:null,gap:null,demo:!!demo};stillSince=null;idleOk=false;awake();save();draw()}
+function end(){
+ const a=act;if(!a)return;const ms=el(a);act=null;moveSince=stillSince=null;wake?.release?.();
+ if(asking){asking=null;$('ask').close()}
+ if(a.demo){stopDemo();draw();return toast('Pretend ride over. Nothing was saved.')}
+ if(ms>=MIN/2)S.trips.unshift({id:uid(),start:a.start,ms,dist:a.dist,max:a.max});
+ snooze=Math.max(snooze,Date.now()+10*MIN);save();draw();toast(ms>=MIN/2?`Trip saved: ${hm(ms)} of engine time`:'Under 30 seconds, so not saved');
+}
+
+// gps
+let speed=null,prev=null,moveSince=null,stillSince=null,idleOk=false,snooze=0,gpsOn=false,watch=null;
+const miles=(a,b)=>{const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2),y=Math.sin((b.lon-a.lon)*r/2);return 7917.6*Math.asin(Math.min(1,Math.sqrt(x*x+Math.cos(a.lat*r)*Math.cos(b.lat*r)*y*y)))};
+function feed(mph,d,t){
+ speed=mph;const hold=demo?4e3:2e4,still=demo?5e3:5*MIN;
+ if(mph>=S.thr)moveSince??=t;else if(mph<S.thr/2)moveSince=null;
+ if(mph<1.5)stillSince??=t;else if(mph>=S.thr){stillSince=null;idleOk=false}
+ if(!act){if(moveSince&&t-moveSince>=hold&&t>=snooze)ask('on');return}
+ if(act.gap)return;
+ if(act.run){act.dist+=d;act.max=Math.max(act.max,mph);
+  if(stillSince&&!idleOk&&t-stillSince>=still){const c=Math.max(stillSince,act.run);act.ms+=c-act.run;act.run=null;act.off=c;save();ask('still')}}
+ else if(moveSince&&t-moveSince>=hold){if(asking==='still')asking=null;ask('again')}
+}
+function fix(p){
+ if(demo)return;gpsOn=true;const c=p.coords,q={lat:c.latitude,lon:c.longitude,t:Date.now()};
+ if(c.accuracy>60){chip('Weak GPS');return}
+ let d=0,mph=c.speed!=null&&c.speed>=0?c.speed*2.23694:null;
+ if(prev){const dt=q.t-prev.t;if(dt>MIN){moveSince=stillSince=null}else d=miles(prev,q);if(mph==null)mph=dt>0&&dt<=MIN?d/(dt/HR):0;if(mph<1)d=0}
+ prev=q;feed(mph??0,d,q.t);chip();live();
+}
+function chip(m){$('gps').textContent=m||(demo?'Pretend GPS':gpsOn?(speed!=null?'GPS on, '+sp(speed).toFixed(0)+' '+S.unit:'GPS on'):watch!=null?'Finding GPS':'Turn on GPS')}
+function say(m){$('msg').textContent=m;$('msg').hidden=!m}
+function gpsOff(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;gpsOn=false;speed=null;moveSince=stillSince=prev=null}
+function gpsStart(){
+ if(watch!=null)return;
+ if(!navigator.geolocation)return say('This browser has no GPS. The timer button still works.');
+ say('');watch=navigator.geolocation.watchPosition(fix,e=>{
+  if(e.code===1){gpsOff();S.gps=false;save();say(self!==top?'GPS is blocked in this preview. It works once the app is on your own site. The timer button works here, and Settings has a pretend ride.':'Location is turned off for this app. Allow it in your phone\'s location settings, then tap Turn on GPS. The timer button works without it.')}
+  else{gpsOn=false;speed=null}chip();live()},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+ S.gps=true;save();chip();
+}
+$('gps').onclick=()=>{if(demo)return;if(watch!=null){gpsOff();S.gps=false;save();chip();live();toast('GPS is off')}else gpsStart()};
+
+// pretend ride
+function stopDemo(){clearInterval(demo);demo=null;speed=null;moveSince=stillSince=null;$('demo').textContent='Start pretend ride';chip()}
+$('demo').onclick=()=>{
+ if(demo){if(act?.demo)return end();stopDemo();return}
+ if(act)return toast('End your real trip first');
+ let n=0;const keep=snooze;snooze=0;moveSince=stillSince=null;view='home';scrollTo(0,0);
+ demo=setInterval(()=>{n++;const m=n<25?Math.min(24,n*5)+Math.sin(n):n<33?0:18+Math.sin(n);feed(m,m/3600,Date.now());if(!act&&!asking&&n>6){snooze=keep;stopDemo()}chip();live()},1000);
+ $('demo').textContent='Stop pretend ride';draw();
+};
+
+// clock
+let beat=0;setInterval(()=>{
+ if(!act)return;const n=Date.now();
+ if(act.run&&n-act.last>5*MIN){const c=Math.max(act.last,act.run);act.ms+=c-act.run;act.run=null;act.gap={from:c,to:n}}
+ act.last=n;if(act.gap)ask('gap');live();
+ if(++beat%5===0)save();if(beat%30===0)gauge();
+},1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')awake();else save()});addEventListener('pagehide',save);
+$('go').onclick=()=>start(Date.now());
+$('live').onclick=e=>{
+ if(e.target.id==='t-end')end();
+ if(e.target.id==='t-pa'){if(act.run){act.ms=el();act.run=null;act.off=Date.now()}else{act.run=Date.now();act.off=null;idleOk=true}save();live()}
+};
+
+// forms
+function form(title,body,go,extra=''){
+ $('dlg').innerHTML=`<form class="stackf"><h2>${esc(title)}</h2>${body}<div class="row"><button>Save</button><button type="button" class="alt" id="d-x">Cancel</button>${extra}</div></form>`;
+ $('dlg').showModal();$('d-x').onclick=()=>$('dlg').close();
+ $('dlg').firstChild.onsubmit=e=>{e.preventDefault();if(go()!==false)$('dlg').close()};
+}
+const F=(id,l,v,a='')=>`<label>${l}<input id="${id}" value="${esc(v)}" ${a}></label>`;
+function done(id){
+ const i=S.items.find(x=>x.id===id),h0=H().toFixed(1);
+ form(i.name,(i.tasks?.length?`<div>${i.tasks.map((t,k)=>`<label class="chk"><input type="checkbox" id="k${k}" checked>${esc(t)}</label>`).join('')}</div>`:'')+`<div class="two">${F('d-h','Engine hours',h0,'inputmode="decimal"')}${F('d-d','Date done',iso(Date.now()),'type="date" required')}</div>`+F('d-n','Notes, parts, oil type','')+F('d-c','Cost ($)','','inputmode="decimal"'),()=>{
+  const raw=$('d-h').value,h=raw===h0?H():num(raw,H()),l={id:uid(),name:i.name,h,d:$('d-d').value,note:$('d-n').value.trim(),cost:num($('d-c').value),tasks:(i.tasks||[]).filter((_,k)=>$('k'+k).checked)};
+  change(i.name+' logged',()=>{S.log.unshift(l);S.log.sort((a,b)=>b.d.localeCompare(a.d));i.lastH=h;i.lastD=l.d})});
+}
+function edit(id){
+ const i=S.items.find(x=>x.id===id)||{id:uid(),name:'',every:100,months:12,lastH:H(),lastD:iso(Date.now())},isNew=!id;
+ form(isNew?'Add item':'Edit item',F('e-n','Name',i.name,'required')+`<div class="two">${F('e-e','Every (hours)',i.every||'','inputmode="decimal"')}${F('e-m','Or every (months)',i.months||'','inputmode="numeric"')}${F('e-h','Last done at (hours)',+i.lastH.toFixed(1),'inputmode="decimal"')}${F('e-d','Last done on',i.lastD,'type="date"')}</div>`+`<label>Checklist, one per line<textarea id="e-t" rows="4">${esc((i.tasks||[]).join('\n'))}</textarea></label>`,()=>{
+  const v={name:$('e-n').value.trim(),every:num($('e-e').value),months:Math.round(num($('e-m').value)),lastH:num($('e-h').value),lastD:$('e-d').value,tasks:$('e-t').value.split('\n').map(x=>x.trim()).filter(Boolean)};
+  if(!v.name)return false;if(!v.every&&!v.months){toast('Enter hours or months');return false}
+  change('Saved',()=>{Object.assign(i,v);if(isNew)S.items.push(i)})},isNew?'':'<button type="button" class="txt" id="d-del">Delete</button>');
+ if(!isNew)$('d-del').onclick=()=>{$('dlg').close();change('Item deleted',()=>S.items=S.items.filter(x=>x!==i))};
+}
+function trip(id){
+ const t=S.trips.find(x=>x.id===id),m=t?Math.round(t.ms/MIN):60;
+ form(t?'Edit trip':'Add trip',F('p-d','Date',iso(t?t.start:Date.now()),'type="date" required')+`<div class="two">${F('p-h','Engine hours',Math.floor(m/60),'inputmode="numeric"')}${F('p-m','Minutes',m%60,'inputmode="numeric"')}</div>`,()=>{
+  const n=num($('p-h').value)*60+num($('p-m').value);if(!n){toast('Enter some engine time');return false}
+  change('Trip saved',()=>{const s=+new Date($('p-d').value+'T12:00'),x=t||{id:uid(),dist:0,max:0,manual:true};if(!t||iso(t.start)!==$('p-d').value)x.start=s;if(!t||n!==m)x.ms=n*MIN;if(!t)S.trips.push(x);S.trips.sort((a,b)=>b.start-a.start)})},t?'<button type="button" class="txt" id="d-del">Delete</button>':'');
+ if(t)$('d-del').onclick=()=>{$('dlg').close();change('Trip deleted',()=>S.trips=S.trips.filter(x=>x!==t))};
+}
+document.querySelector('main').addEventListener('click',e=>{const d=e.target.dataset||{};
+ if(d.done)done(d.done);if(d.edit)edit(d.edit);if(d.trip)trip(d.trip);
+ if(d.dellog)change('Log entry deleted',()=>S.log=S.log.filter(x=>x.id!==d.dellog))});
+$('add').onclick=()=>edit();$('addtrip').onclick=()=>trip();
+$('setup').onsubmit=e=>{e.preventDefault();const h=num($('s-h').value),l=num($('s-l').value);
+ if(l>h)return toast('Last service can\'t be higher than hours now');
+ S.name=$('s-name').value.trim();setH(h);for(const i of S.items){i.lastH=l;i.lastD=$('s-d').value}S.setup=true;save();fillSet();draw();scrollTo(0,0);toast(stored?'Boat saved':'This browser is blocking storage, so hours won\'t be kept')};
+document.querySelector('nav').onclick=e=>{const v=e.target.dataset?.v;if(!v)return;view=v;if(v==='set')fillSet();draw();const y=v==='home'?0:document.querySelector('header').offsetHeight;scrollTo(0,y)};
+$('c-name').onchange=()=>{S.name=$('c-name').value.trim();save();draw()};
+$('c-h').onchange=()=>change('Engine hours updated',()=>setH(num($('c-h').value,H())));
+$('c-unit').onchange=()=>{S.unit=$('c-unit').value;save();draw()};$('c-thr').onchange=()=>{S.thr=+$('c-thr').value;save()};
+$('copy').onclick=async()=>{save();const j=JSON.stringify({...S,active:null});try{await navigator.clipboard.writeText(j);toast('Backup copied. Paste it into Notes.')}catch{$('paste').value=j;$('paste').select();toast('Select and copy the text in the box')}};
+$('restore').onclick=()=>{let x;try{x=JSON.parse($('paste').value)}catch{}
+ const n=v=>typeof v==='number'&&isFinite(v),ok=x&&x.v===1&&n(x.base)&&['items','trips','log'].every(k=>Array.isArray(x[k]))&&x.items.every(i=>i&&n(i.lastH))&&x.trips.every(t=>t&&n(t.ms)&&n(t.start))&&x.log.every(l=>l&&n(l.h)&&typeof l.d==='string');
+ if(!ok)return toast('That isn\'t a Boat hours backup');if(act)return toast('End your trip first');
+ for(const a of[x.items,x.trips,x.log])for(const i of a)i.id=String(i.id).replace(/[^\w-]/g,'');
+ change('Backup restored',()=>S={...fresh(),...x,active:null});$('paste').value='';fillSet()};
+
+fillSet();draw();awake();if(S.gps)gpsStart();
+if('serviceWorker'in navigator&&self===top&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>

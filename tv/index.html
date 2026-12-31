@@ -71,6 +71,7 @@ var STATION  = "https://api.weather.gov/stations/KHOU/observations/latest"; // H
 var ALERTS   = "https://api.weather.gov/alerts/active?point=29.8,-95.41";
 var RADAR    = "https://radar.weather.gov/ridge/standard/KHGX_loop.gif";
 var NEWS     = "https://raw.githubusercontent.com/michaelarauza/arauzatech/tv-news/news.json";
+var LIVE     = { source: "ABC13 Houston", url: "https://abc13.com/feed/" }; // read straight from the station
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 
@@ -165,17 +166,61 @@ function loadAlerts() {
   }).catch(function () {});
 }
 
+/* Headlines come from two places: ABC13 directly, and news.json (KPRC 2 and NPR),
+   which a GitHub job refreshes. If that job is late, ABC13 still stays current. */
+var live = [], liveTime = 0, saved = [], savedTime = 0;
+function plain(t) {
+  return (new DOMParser().parseFromString(t || "", "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
+}
 function loadNews() {
-  get(NEWS + "?t=" + Math.floor(Date.now() / (5 * MIN))).then(function (d) {
-    if (!d.items || !d.items.length) return;
-    var first = !stories.length;
-    stories = d.items; newsTime = new Date(d.updated).getTime();
-    if (at >= stories.length) at = 0;
-    if (first) show(0);
-    tick();
-  }).catch(function () {
+  var a = fetch(LIVE.url, { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (t) {
+    var items = new DOMParser().parseFromString(t, "text/xml").getElementsByTagName("item"), out = [];
+    for (var i = 0; i < items.length && out.length < 12; i++) {
+      var g = function (n) { var e = items[i].getElementsByTagName(n)[0]; return e ? e.textContent : ""; };
+      var title = plain(g("title")), when = new Date(g("pubDate"));
+      if (title) out.push({ source: LIVE.source, title: title, text: plain(g("description")).slice(0, 260), time: isNaN(when) ? null : when.toISOString() });
+    }
+    if (out.length) { live = out; liveTime = Date.now(); }
+  }).catch(function () {});
+  var b = get(NEWS + "?t=" + Math.floor(Date.now() / (5 * MIN))).then(function (d) {
+    if (d.items && d.items.length) { saved = d.items; savedTime = new Date(d.updated).getTime(); }
+  }).catch(function () {});
+  Promise.all([a, b]).then(mergeNews);
+}
+function mergeNews() {
+  var liveOk = live.length && Date.now() - liveTime < 60 * MIN;
+  // Leave out saved headlines more than 6 hours old while live ones are working.
+  var rest = liveOk && Date.now() - savedTime > 360 * MIN ? [] :
+    saved.filter(function (s) { return !liveOk || s.source !== LIVE.source; });
+  var first = liveOk ? live : [], out = [], seen = {};
+  for (var i = 0; i < Math.max(first.length, rest.length); i++)
+    [first[i], rest[i]].forEach(function (s) {
+      if (s && !seen[s.title.toLowerCase()]) { seen[s.title.toLowerCase()] = 1; out.push(s); }
+    });
+  if (!out.length) {
     if (!stories.length) $("head").textContent = "Headlines aren't available yet";
-  });
+    return;
+  }
+  var fresh = !stories.length;
+  stories = out; newsTime = liveOk ? liveTime : savedTime;
+  if (at >= stories.length) at = 0;
+  if (fresh) show(0);
+  tick();
+}
+/* When a new version of this page is published, load it without anyone touching the TV. */
+var pageText = null;
+function checkPage() {
+  fetch(location.pathname, { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (t) {
+    if (t.indexOf("checkPage") < 0) return;
+    if (pageText !== null && t !== pageText) location.reload();
+    pageText = t;
+  }).catch(function () {});
 }
 function show(i) {
   if (!stories.length) return;
@@ -203,6 +248,8 @@ setInterval(tick, 5000);
 setInterval(loadAlerts, 2 * MIN);
 setInterval(loadWeather, 10 * MIN);
 setInterval(loadNews, 10 * MIN);
+checkPage();
+setInterval(checkPage, 30 * MIN);
 </script>
 </body>
 </html>

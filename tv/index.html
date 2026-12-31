@@ -96,8 +96,18 @@ var LIVE = [
 ];
 // Stock ticker: symbol, name shown. The three index numbers are FOREX.com's live prices,
 // which track each index closely but aren't the official figures. The company stocks are about 15 minutes behind.
-var STOCKS = [["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["NASDAQ:AAPL", "Apple"],
-  ["NYSE:NKE", "Nike"], ["NASDAQ:NVDA", "Nvidia"], ["NASDAQ:TSLA", "Tesla"]];
+// After Nike, Nvidia and the other picks: the 40 largest US companies by market value, Dec 30, 2026.
+var STOCKS = [
+  ["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["NASDAQ:AAPL", "Apple"], ["NYSE:NKE", "Nike"],
+  ["NASDAQ:NVDA", "Nvidia"], ["NASDAQ:TSLA", "Tesla"], ["NASDAQ:MSFT", "Microsoft"], ["NASDAQ:GOOGL", "Google"], ["NASDAQ:AMZN", "Amazon"],
+  ["NASDAQ:SPCX", "SpaceX"], ["NASDAQ:ANT", "Anthropic"], ["NASDAQ:AVGO", "Broadcom"], ["NASDAQ:META", "Meta"], ["NYSE:BRK.B", "Berkshire"],
+  ["NYSE:LLY", "Eli Lilly"], ["NASDAQ:WMT", "Walmart"], ["NYSE:V", "Visa"], ["NYSE:JPM", "JPMorgan"], ["NASDAQ:MU", "Micron"],
+  ["NASDAQ:AMD", "AMD"], ["NYSE:XOM", "Exxon"], ["NYSE:JNJ", "Johnson & Johnson"], ["NYSE:MA", "Mastercard"], ["NASDAQ:CSCO", "Cisco"],
+  ["NYSE:ABBV", "AbbVie"], ["NASDAQ:PLTR", "Palantir"], ["NASDAQ:COST", "Costco"], ["NASDAQ:PANW", "Palo Alto"], ["NYSE:CVX", "Chevron"],
+  ["NYSE:KO", "Coca-Cola"], ["NYSE:PG", "P&G"], ["NYSE:GE", "GE Aerospace"], ["NYSE:ORCL", "Oracle"], ["NYSE:MRK", "Merck"],
+  ["NYSE:HD", "Home Depot"], ["NYSE:BAC", "Bank of America"], ["NYSE:UNH", "UnitedHealth"], ["NASDAQ:INTC", "Intel"], ["NYSE:ANET", "Arista"],
+  ["NYSE:PM", "Philip Morris"], ["NYSE:RTX", "RTX"], ["NASDAQ:CRWD", "CrowdStrike"], ["NYSE:IBM", "IBM"]
+];
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 

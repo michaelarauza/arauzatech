@@ -132,7 +132,9 @@ var NOT_SAD = /\b(trade|price|bidding|console|streaming|star) wars?\b|\b(market|
 var SKIP_SPORTS = true;
 var SPORTS = /\b(NFL|NBA|WNBA|MLB|NHL|NCAA|MLS|UFC|FIFA|PGA|NASCAR|QBs?|quarterbacks?|touchdowns?|playoffs?|Super Bowl|(Music City|Cotton|Sugar|Orange|Peach|Fiesta|Alamo|Texas) Bowl|head coach|linebackers?|point guard|free agen(t|cy)|Astros|Premier League|Pro Picks)\b/;
 function skip(s) { return sad(s) || (SKIP_SPORTS && SPORTS.test(s.title + " " + (s.text || ""))); }
-function sad(s) { return SKIP_SAD_NEWS && SAD.test((s.title + " " + (s.text || "")).replace(NOT_SAD, " ")); }
+function sad(s) { return SKIP_SAD_NEWS && SAD.test((s.title + " " + (s.text || "")).replace(NOT_SAD, " ")
+  // In tech stories these words are usually figures of speech or about software
+  .replace(s.ai || AI_TOPIC.test(s.title) ? /\b(kill|kills|killer|attack(s|ed|er|ers)?|crash(es|ed)?|suspects?|execution|abus(e|ed|ing)|under fire)\b/gi : /$^/, " ")); }
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 

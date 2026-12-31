@@ -54,8 +54,7 @@
   #mike { width: 21vw; flex: none; margin-right: 1.2vw; }
   #wear { width: 26vw; flex: none; }
   .label { font-size: 1.25vw; color: #a3b8c2; }
-  .big { font-size: 1.95vw; line-height: 1.25; font-weight: 700; }
-  .big span { font-size: 1.4vw; font-weight: 400; margin-left: .8vw; color: #cfdbe0; }
+  .big { font-size: 1.95vw; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .small { font-size: 1.35vw; line-height: 1.35; color: #cfdbe0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
@@ -212,8 +211,8 @@ function wear(p) {
   var low = Math.min.apply(null, early), high = Math.max.apply(null, hours.map(function (x) { return x.temperature; }));
   var rain = Math.max.apply(null, hours.map(rainOf)), storm = hours.some(function (x) { return /thunder/i.test(x.shortForecast) && rainOf(x) >= 40; });
   $("wlabel").textContent = "What to wear " + (next ? "tomorrow" : "today");
-  $("wmain").textContent = low < 40 ? "Heavy coat, hat and gloves" : low < 50 ? "Warm coat" : low < 62 ? (high >= 70 ? "Jacket over short sleeves" : "Jacket") :
-    low < 70 ? "Long sleeves" : high < 88 ? "Short sleeves" : "Shorts and short sleeves";
+  $("wmain").textContent = low < 40 ? "Heavy coat and gloves" : low < 50 ? "Warm coat" : low < 62 ? (high >= 70 ? "Jacket, then T-shirt" : "Jacket") :
+    low < 70 ? "Long sleeves" : high < 88 ? "T-shirt" : "Shorts and T-shirt";
   $("wmore").textContent = low + "° " + (next || hr < 9 ? "in the morning" : "now") + (high - low >= 3 ? ", up to " + high + "°" : "") +
     (storm ? "  ·  Storms, bring a raincoat" : rain >= 40 ? "  ·  Rain, bring a raincoat" : "");
   $("wear").style.display = "block";
@@ -237,10 +236,8 @@ function dinner() {
   var n = menu.meals.length, step = 37; while (gcd(step, n) > 1) step++;
   var m = menu.meals[(((dayNo * step + shift) % n) + n) % n];
   var total = m.cost.reduce(function (a, c) { var k = menu.packs[c[1]]; return a + (k ? c[0] * k[1] / k[0] : c[2]); }, 0);
-  $("dlabel").textContent = next ? "Tomorrow's dinner" : "Tonight's dinner";
+  $("dlabel").textContent = (next ? "Tomorrow's dinner" : "Tonight's dinner") + "  ·  $" + (total / 4).toFixed(2) + " a serving  ·  " + m.time + " min";
   $("dname").textContent = m.name;
-  var x = document.createElement("span"); x.textContent = "$" + (total / 4).toFixed(2) + " a serving  ·  " + m.time + " min";
-  $("dname").appendChild(x);
   $("dneed").textContent = "Needs " + m.need.join(", ");
   $("dinner").style.display = "block";
 }

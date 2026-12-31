@@ -51,7 +51,8 @@
   #home { display: flex; flex: none; margin-top: .8vw; }
   #home > div { background: #16303f; border-radius: .6vw; padding: .8vw 1.3vw 1vw; min-width: 0; display: none; }
   #dinner { flex: 1; margin-right: 1.2vw; }
-  #mike { width: 21vw; flex: none; margin-right: 1.2vw; }
+  #home > #mike { display: flex; align-items: center; justify-content: center; width: 13vw; flex: none; margin-right: 1.2vw; padding: .4vw; }
+  #mike svg { height: 6vw; display: block; }
   #wear { width: 26vw; flex: none; }
   .label { font-size: 1.25vw; color: #a3b8c2; }
   .big { font-size: 1.95vw; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -78,7 +79,15 @@
 
   <div id="home">
     <div id="dinner"><div class="label" id="dlabel"></div><div class="big" id="dname"></div><div class="small" id="dneed"></div></div>
-    <div id="mike"><div class="label" id="mlabel"></div><div class="big" id="mname"></div><div class="small" id="mnote"></div></div>
+    <!-- Mike's reminder: boiled eggs for lunch and dinner. Delete this one div to remove it. -->
+    <div id="mike"><svg viewBox="0 0 150 84" role="img" aria-label="Boiled eggs">
+      <ellipse cx="75" cy="77" rx="66" ry="5" fill="#0c1a24" opacity=".55"/>
+      <path d="M48 6C66 6 80 32 80 50a32 27 0 0 1-64 0C16 32 30 6 48 6Z" fill="#f3e3cf"/>
+      <path d="M36 20c-7 7-12 18-12 28" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+      <g transform="rotate(14 104 48)"><path d="M104 14c17 0 30 21 30 37a30 25 0 0 1-60 0c0-16 13-37 30-37Z" fill="#dfe7e8"/>
+      <path d="M104 18c15 0 26 19 26 33a26 21 0 0 1-52 0c0-14 11-33 26-33Z" fill="#fff"/>
+      <circle cx="104" cy="51" r="14" fill="#f2b63c"/><circle cx="99" cy="46" r="4" fill="#ffd97a"/></g>
+    </svg></div>
     <div id="wear"><div class="label" id="wlabel"></div><div class="big" id="wmain"></div><div class="small" id="wmore"></div></div>
   </div>
 
@@ -100,8 +109,6 @@ var LIVE = [
 var STOCKS = [["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"],
   ["NASDAQ:AAPL", "Apple"], ["NYSE:NKE", "Nike"], ["NASDAQ:NVDA", "Nvidia"], ["NASDAQ:TSLA", "Tesla"],
   ["NASDAQ:COST", "Costco"], ["NASDAQ:WMT", "Walmart"], ["NYSE:HD", "Home Depot"], ["NYSE:DIS", "Disney"], ["NASDAQ:NFLX", "Netflix"]];
-// Mike's own meal: heading, food, note. Leave the food empty ("") to hide the box.
-var MIKE = ["Just for Mike  ·  lunch, dinner", "Boiled eggs", "Boil 10 to 12 min, then chill"];
 // Leave out sad, violent and crime stories. Change to false to show everything.
 var SKIP_SAD_NEWS = true;
 var SAD = new RegExp("\\b(" + [
@@ -112,7 +119,7 @@ var SAD = new RegExp("\\b(" + [
   "kidnap\\w*", "abduct\\w*", "hostages?", "missing (child|girl|boy|teen|woman|man|person)", "suicid\\w*", "overdos\\w*", "drown\\w*", "strangl\\w*", "tortur\\w*", "behead\\w*", "execut(ed|ion|ions)",
   "wars?", "warfare", "airstrikes?", "air strikes?", "strikes? (on|against|in)", "missiles?", "bomb\\w*", "explosions?", "terror\\w*", "massacres?", "genocide", "invasion", "troops", "casualt\\w*", "attack(s|ed|er|ers)?",
   "injur\\w*", "wounded", "critical condition", "hospitalized", "crash(es|ed)?", "collid\\w*", "collision", "hit-and-run", "collapsed?", "cancer",
-  "arrest(s|ed)?", "charged with", "sentenced", "convict\\w*", "prison", "jail(ed)?", "robb(ed|er|ers|ery|eries)", "carjack\\w*", "burglar\\w*", "inmates?", "suspects?", "crimes?", "criminal(ly|s)?"
+  "arrest(s|ed)?", "charged with", "sentenced", "convict\\w*", "prison", "jail(ed)?", "robb(ed|er|ers|ery|eries)", "carjack\\w*", "burglar\\w*", "inmates?", "retrial", "murder trial", "suspects?", "crimes?", "criminal(ly|s)?"
 ].join("|") + ")\\b", "i");
 // Everyday money and sports phrases that only sound bad
 var NOT_SAD = /\b(trade|price|bidding|console|streaming|star) wars?\b|\b(market|stock|stocks|crypto|bitcoin|price|prices|website|app|server)s? crash(es|ed)?\b|\bheart attack prevention\b|\bkiller (app|deal|feature)s?\b|\bdead(line| heat)\b|\bprice collapse\b/gi;
@@ -373,10 +380,6 @@ document.addEventListener("visibilitychange", function () {
   if (!document.hidden) { awake(); loadWeather(); loadAlerts(); loadNews(); }
 });
 
-if (MIKE[1]) {
-  ["mlabel", "mname", "mnote"].forEach(function (id, i) { $(id).textContent = MIKE[i]; });
-  $("mike").style.display = "block";
-}
 tick(); awake(); ticker(); loadMeals(); loadWeather(); loadAlerts(); loadNews();
 setInterval(tick, 5000);
 setInterval(dinner, MIN);

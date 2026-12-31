@@ -14,7 +14,10 @@
   .muted { color: #a3b8c2; }
 
   #top { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.9vw; }
-  #clock { font-size: 3.6vw; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #date { white-space: nowrap; }
+  #ticker { flex: 1; min-width: 0; height: 3.6vw; margin: 0 1.6vw; position: relative; overflow: hidden; align-self: center; pointer-events: none; }
+  #ticker iframe { position: absolute; left: 0; top: 0; height: 46px; border: 0; transform-origin: 0 0; color-scheme: normal; }
+  #clock { white-space: nowrap; font-size: 3.6vw; font-weight: 700; font-variant-numeric: tabular-nums; }
 
   #alert { display: none; margin-top: .8vw; padding: .8vw 1.2vw; border-radius: .5vw;
     background: #c22f24; font-size: 1.7vw; font-weight: 700; }
@@ -56,7 +59,7 @@
 </style>
 </head>
 <body>
-  <div id="top"><div id="date"></div><div id="clock"></div></div>
+  <div id="top"><div id="date"></div><div id="ticker" inert></div><div id="clock"></div></div>
   <div id="alert"></div>
 
   <div id="weather">
@@ -85,7 +88,15 @@ var STATION  = "https://api.weather.gov/stations/KHOU/observations/latest"; // H
 var ALERTS   = "https://api.weather.gov/alerts/active?point=29.8,-95.41";
 var RADAR    = "https://radar.weather.gov/ridge/standard/KHGX_loop.gif";
 var NEWS     = "https://raw.githubusercontent.com/michaelarauza/arauzatech/tv-news/news.json";
-var LIVE     = { source: "ABC13 Houston", url: "https://abc13.com/feed/" }; // read straight from the station
+// Read straight from the source every 10 minutes: name, address, how many stories
+var LIVE = [
+  ["ABC13 Houston", "https://abc13.com/feed/", 10],
+  ["CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", 5],
+  ["CNBC Technology", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910", 6]
+];
+// Stock ticker: symbol, name shown
+var STOCKS = [["AMEX:SPY", "S&P 500 (SPY)"], ["NASDAQ:QQQ", "Nasdaq (QQQ)"], ["AMEX:DIA", "Dow (DIA)"], ["NASDAQ:NVDA", "Nvidia"],
+  ["NASDAQ:MSFT", "Microsoft"], ["NASDAQ:GOOGL", "Google"], ["NASDAQ:AAPL", "Apple"], ["NASDAQ:AMZN", "Amazon"], ["NASDAQ:TSLA", "Tesla"]];
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 
@@ -229,49 +240,79 @@ function loadAlerts() {
   }).catch(function () {});
 }
 
-/* Headlines come from two places: ABC13 directly, and news.json (KPRC 2 and NPR),
-   which a GitHub job refreshes. If that job is late, ABC13 still stays current. */
-var live = [], liveTime = 0, saved = [], savedTime = 0;
+/* Headlines come from two places: the LIVE sources above, and news.json (KPRC 2, NPR,
+   Bloomberg, TechCrunch), which a GitHub job refreshes. If that job is late, LIVE stays current. */
+var live = {}, saved = [], savedTime = 0;
 function plain(t) {
   return (new DOMParser().parseFromString(t || "", "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
 }
-function loadNews() {
-  var a = fetch(LIVE.url, { cache: "no-store" }).then(function (r) {
+function readLive(src) {
+  return fetch(src[1], { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.text();
   }).then(function (t) {
     var items = new DOMParser().parseFromString(t, "text/xml").getElementsByTagName("item"), out = [];
-    for (var i = 0; i < items.length && out.length < 12; i++) {
+    for (var i = 0; i < items.length; i++) {
       var g = function (n) { var e = items[i].getElementsByTagName(n)[0]; return e ? e.textContent : ""; };
       var title = plain(g("title")), when = new Date(g("pubDate"));
-      if (title) out.push({ source: LIVE.source, title: title, text: plain(g("description")).slice(0, 260), time: isNaN(when) ? null : when.toISOString() });
+      if (title) out.push({ source: src[0], title: title, text: plain(g("description")).slice(0, 260), time: isNaN(when) ? null : when.toISOString() });
     }
-    if (out.length) { live = out; liveTime = Date.now(); }
+    if (out.length) live[src[0]] = { at: Date.now(), items: out };
   }).catch(function () {});
+}
+function loadNews() {
   var b = get(NEWS + "?t=" + Math.floor(Date.now() / (5 * MIN))).then(function (d) {
     if (d.items && d.items.length) { saved = d.items; savedTime = new Date(d.updated).getTime(); }
   }).catch(function () {});
-  Promise.all([a, b]).then(mergeNews);
+  Promise.all(LIVE.map(readLive).concat([b])).then(mergeNews);
 }
 function mergeNews() {
-  var liveOk = live.length && Date.now() - liveTime < 60 * MIN;
-  // Leave out saved headlines more than 6 hours old while live ones are working.
-  var rest = liveOk && Date.now() - savedTime > 360 * MIN ? [] :
-    saved.filter(function (s) { return !liveOk || s.source !== LIVE.source; });
-  var first = liveOk ? live : [], out = [], seen = {};
-  for (var i = 0; i < Math.max(first.length, rest.length); i++)
-    [first[i], rest[i]].forEach(function (s) {
-      if (s && !seen[s.title.toLowerCase()]) { seen[s.title.toLowerCase()] = 1; out.push(s); }
+  var now = Date.now(), lists = [], liveTime = 0, isLive = {};
+  function recent(s) { return !s.time || now - new Date(s.time) < 48 * 60 * MIN; }
+  LIVE.forEach(function (src) {
+    var l = live[src[0]];
+    if (!l || now - l.at > 60 * MIN) return;
+    isLive[src[0]] = 1; liveTime = Math.max(liveTime, l.at);
+    lists.push(l.items.filter(recent).slice(0, src[2]));
+  });
+  // Leave out the saved headlines once they are over 6 hours old, if live ones are working.
+  if (!liveTime || now - savedTime < 360 * MIN) {
+    var by = {}, names = [];
+    saved.forEach(function (s) {
+      if (isLive[s.source] || !recent(s)) return;
+      if (!by[s.source]) { by[s.source] = []; names.push(s.source); }
+      if (by[s.source].length < 5) by[s.source].push(s);
     });
+    names.forEach(function (n) { lists.push(by[n]); });
+  }
+  // Take turns between sources and drop repeats.
+  var out = [], seen = {};
+  for (var i = 0; i < 12; i++) lists.forEach(function (l) {
+    var s = l[i], k = s && s.title.toLowerCase();
+    if (s && !seen[k]) { seen[k] = 1; out.push(s); }
+  });
   if (!out.length) {
     if (!stories.length) $("head").textContent = "Headlines aren't available yet";
     return;
   }
   var fresh = !stories.length;
-  stories = out; newsTime = liveOk ? liveTime : savedTime;
+  stories = out; newsTime = liveTime || savedTime;
   if (at >= stories.length) at = 0;
   if (fresh) show(0);
   tick();
+}
+/* Stock ticker from TradingView (prices are about 15 minutes behind). */
+function ticker() {
+  var f = document.createElement("iframe"), z = innerWidth / 960;
+  f.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  f.tabIndex = -1; f.title = "Stock prices";
+  f.src = "https://s.tradingview.com/embed-widget/ticker-tape/?locale=en#" + encodeURIComponent(JSON.stringify({
+    symbols: STOCKS.map(function (s) { return { proName: s[0], title: s[1] }; }),
+    showSymbolLogo: false, isTransparent: true, displayMode: "regular", colorTheme: "dark" }));
+  $("ticker").textContent = "";
+  f.style.width = $("ticker").clientWidth / z + "px"; f.style.transform = "scale(" + z + ")";
+  f.style.top = ($("ticker").clientHeight - 46 * z) / 2 + "px";
+  $("ticker").appendChild(f);
 }
 /* When a new version of this page is published, load it without anyone touching the TV. */
 var pageText = null;
@@ -298,6 +339,7 @@ function show(i) {
 }
 
 document.addEventListener("keydown", function (e) {
+  if (/^Arrow/.test(e.key)) e.preventDefault();
   if (e.key === "ArrowRight") show(at + 1);
   if (e.key === "ArrowLeft") show(at - 1);
   if (e.key === "ArrowDown") { shift++; dinner(); }
@@ -308,7 +350,7 @@ document.addEventListener("visibilitychange", function () {
   if (!document.hidden) { awake(); loadWeather(); loadAlerts(); loadNews(); }
 });
 
-tick(); awake(); loadMeals(); loadWeather(); loadAlerts(); loadNews();
+tick(); awake(); ticker(); loadMeals(); loadWeather(); loadAlerts(); loadNews();
 setInterval(tick, 5000);
 setInterval(dinner, MIN);
 setInterval(loadMeals, 360 * MIN);

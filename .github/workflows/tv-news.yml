@@ -1,18 +1,26 @@
-# Collects headlines every 30 minutes for arauzatech.com/tv
+# Collects headlines about every 10 minutes for arauzatech.com/tv
 # Saves them to a separate "tv-news" branch, so the website itself is never touched.
 name: TV news
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    # GitHub often starts these late or skips some, so ask often, away from :00 and :30
+    - cron: "4,14,24,34,44,54 * * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/tv-news.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: tv-news
+
 jobs:
   news:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Collect headlines
         shell: python
@@ -37,8 +45,11 @@ jobs:
           lists = []
           for source, url in FEEDS:
               try:
-                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (arauzatech.com/tv)"})
-                  root = ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (arauzatech.com/tv)", "Origin": "https://arauzatech.com"})
+                  res = urllib.request.urlopen(req, timeout=30)
+                  # "*" here means the TV page could read this source directly
+                  print(source, "browser access:", res.headers.get("Access-Control-Allow-Origin"))
+                  root = ET.fromstring(res.read())
                   rows = []
                   for it in root.iter("item"):
                       title = clean(it.findtext("title"))

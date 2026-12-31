@@ -1,0 +1,83 @@
+# Collects headlines every 30 minutes for arauzatech.com/tv
+# Saves them to a separate "tv-news" branch, so the website itself is never touched.
+name: TV news
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect headlines
+        shell: python
+        run: |
+          import html, json, re, sys, urllib.request
+          import xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+          from email.utils import parsedate_to_datetime
+
+          # Add or remove news sources here
+          FEEDS = [
+              ("KPRC 2 Houston", "https://www.click2houston.com/arc/outboundfeeds/rss/?outputType=xml"),
+              ("ABC13 Houston", "https://abc13.com/feed/"),
+              ("NPR", "https://feeds.npr.org/1001/rss.xml"),
+          ]
+          PER_FEED = 8
+
+          def clean(s):
+              s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
+              return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+          lists = []
+          for source, url in FEEDS:
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (arauzatech.com/tv)"})
+                  root = ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
+                  rows = []
+                  for it in root.iter("item"):
+                      title = clean(it.findtext("title"))
+                      if not title:
+                          continue
+                      try:
+                          when = parsedate_to_datetime(it.findtext("pubDate")).isoformat()
+                      except Exception:
+                          when = None
+                      rows.append({"source": source, "title": title,
+                                   "text": clean(it.findtext("description"))[:260], "time": when})
+                      if len(rows) == PER_FEED:
+                          break
+                  print(source, len(rows))
+                  lists.append(rows)
+              except Exception as e:
+                  print("Skipped", source, e)
+
+          # Alternate between sources and drop repeats
+          items, seen = [], set()
+          for i in range(PER_FEED):
+              for rows in lists:
+                  if i < len(rows) and rows[i]["title"].lower() not in seen:
+                      seen.add(rows[i]["title"].lower())
+                      items.append(rows[i])
+          if not items:
+              sys.exit("No headlines from any source; keeping the old ones")
+
+          with open("news.json", "w") as f:
+              json.dump({"updated": datetime.now(timezone.utc).isoformat(), "items": items}, f)
+
+      - name: Save to the tv-news branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp news.json out/ && cd out
+          git init -q -b tv-news
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news.json
+          git commit -qm "Update headlines"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tv-news

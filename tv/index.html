@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Houston News and Weather</title>
+<style>
+  /* Everything is sized in vw so it fills any TV the same way. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0c1a24; color: #f1f5f4; overflow: hidden; cursor: none;
+    font-family: "Google Sans", Roboto, "Segoe UI", Arial, sans-serif; }
+  body { padding: 2.2vw 3vw; display: flex; flex-direction: column; }
+  .muted { color: #a3b8c2; }
+
+  #top { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.9vw; }
+  #clock { font-size: 3.6vw; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  #alert { display: none; margin-top: .8vw; padding: .8vw 1.2vw; border-radius: .5vw;
+    background: #c22f24; font-size: 1.7vw; font-weight: 700; }
+
+  #weather { display: flex; margin-top: 1vw; height: 23vw; }
+  #now { width: 25vw; flex: none; }
+  #temp { font-size: 9.5vw; line-height: 1; font-weight: 700; letter-spacing: -.3vw; }
+  #cond { font-size: 2.1vw; margin-top: .4vw; }
+  #extra { white-space: pre-line; font-size: 1.45vw; margin-top: .7vw; line-height: 1.5; }
+  #ahead { flex: 1; min-width: 0; padding-right: 2vw; display: flex; flex-direction: column; justify-content: space-between; }
+  .row { display: flex; }
+  .cell { flex: 1; text-align: center; font-size: 1.4vw; }
+  .cell .i { font-size: 2.4vw; line-height: 1.4; }
+  .cell b { font-size: 1.9vw; }
+  #days .cell b { font-size: 1.65vw; white-space: nowrap; }
+  .rain { color: #7cc4ec; min-height: 1.7vw; }
+  #days { border-top: .12vw solid #2b4351; padding-top: 1vw; }
+  #radar { height: 23vw; width: 25.1vw; flex: none; border-radius: .6vw; background: #16303f; object-fit: cover; }
+
+  #news { flex: 1; min-height: 0; margin-top: 1.5vw; padding-top: 1.3vw; border-top: .25vw solid #f2b63c;
+    display: flex; flex-direction: column; }
+  #story { flex: 1; min-height: 0; overflow: hidden; }
+  #src { font-size: 1.5vw; color: #f2b63c; font-weight: 700; }
+  #head { font-size: 3vw; line-height: 1.2; font-weight: 700; margin-top: .3vw;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #desc { font-size: 1.6vw; line-height: 1.4; margin-top: .6vw; color: #cfdbe0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #foot { display: flex; justify-content: space-between; font-size: 1.25vw; padding-top: .6vw; }
+</style>
+</head>
+<body>
+  <div id="top"><div id="date"></div><div id="clock"></div></div>
+  <div id="alert"></div>
+
+  <div id="weather">
+    <div id="now">
+      <div id="temp">--°</div>
+      <div id="cond">Loading weather</div>
+      <div id="extra" class="muted"></div>
+    </div>
+    <div id="ahead"><div id="hours" class="row"></div><div id="days" class="row"></div></div>
+    <img id="radar" alt="Houston radar">
+  </div>
+
+  <div id="news">
+    <div id="story"><div id="src"></div><div id="head">Loading headlines</div><div id="desc"></div></div>
+    <div id="foot" class="muted"><span id="count"></span><span id="fresh"></span></div>
+  </div>
+
+<script>
+/* ---- Settings you can change ---- */
+var FORECAST = "https://api.weather.gov/gridpoints/HGX/61,96";   // 77008
+var STATION  = "https://api.weather.gov/stations/KHOU/observations/latest"; // Hobby Airport
+var ALERTS   = "https://api.weather.gov/alerts/active?point=29.8,-95.41";
+var RADAR    = "https://radar.weather.gov/ridge/standard/KHGX_loop.gif";
+var NEWS     = "https://raw.githubusercontent.com/michaelarauza/arauzatech/tv-news/news.json";
+var SECONDS_PER_STORY = 12;
+/* --------------------------------- */
+
+var MIN = 60000, TZ = "America/Chicago";
+var stories = [], at = 0, timer, newsTime = 0, wxTime = 0;
+function $(id) { return document.getElementById(id); }
+function fmt(d, o) { o.timeZone = TZ; return new Date(d).toLocaleString("en-US", o); }
+function get(url) {
+  return fetch(url, { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  });
+}
+function icon(text, day) {
+  var t = (text || "").toLowerCase();
+  if (/thunder/.test(t)) return "⛈️";
+  if (/snow|sleet|ice|freezing|flurr/.test(t)) return "🌨️";
+  if (/rain|shower|drizzle/.test(t)) return "🌧️";
+  if (/fog|haze|smoke|mist/.test(t)) return "🌫️";
+  if (/partly|mostly (clear|sunny)/.test(t)) return day ? "⛅" : "☁️";
+  if (/cloud|overcast/.test(t)) return "☁️";
+  return day ? "☀️" : "🌙";
+}
+function cell(top, ic, main, rain) {
+  var c = document.createElement("div"); c.className = "cell";
+  [["div", "muted", top], ["div", "i", ic], ["b", "", main], ["div", "rain", rain >= 10 ? rain + "%" : ""]]
+    .forEach(function (p) {
+      var e = document.createElement(p[0]); e.className = p[1]; e.textContent = p[2]; c.appendChild(e);
+    });
+  return c;
+}
+function rainOf(p) { return (p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0; }
+
+function tick() {
+  var n = Date.now();
+  $("clock").textContent = fmt(n, { hour: "numeric", minute: "2-digit" });
+  $("date").textContent = "Houston  ·  " + fmt(n, { weekday: "long", month: "long", day: "numeric" });
+  $("fresh").textContent = "Weather " + ago(wxTime) + "  ·  News " + ago(newsTime);
+}
+function ago(t) {
+  if (!t) return "not loaded yet";
+  var m = Math.max(0, Math.round((Date.now() - t) / MIN));
+  return m < 1 ? "updated just now" : m < 90 ? "updated " + m + " min ago" : "updated " + Math.round(m / 60) + " hr ago";
+}
+
+function loadWeather() {
+  get(FORECAST + "/forecast/hourly").then(function (d) {
+    var p = d.properties.periods.filter(function (x) { return new Date(x.endTime) > Date.now(); });
+    var c = p[0];
+    // Hourly forecast fills in first; the airport reading replaces it when available.
+    $("temp").textContent = c.temperature + "°";
+    $("cond").textContent = c.shortForecast;
+    $("extra").textContent = "Wind " + c.windSpeed + " " + c.windDirection;
+    $("hours").textContent = "";
+    for (var i = 1; i <= 11 && p[i]; i += 2)
+      $("hours").appendChild(cell(fmt(p[i].startTime, { hour: "numeric" }), icon(p[i].shortForecast, p[i].isDaytime), p[i].temperature + "°", rainOf(p[i])));
+    wxTime = Date.now(); tick();
+    return get(STATION).then(function (o) {
+      o = o.properties;
+      if (o.temperature.value === null || Date.now() - new Date(o.timestamp) > 120 * MIN) return;
+      var f = function (v) { return Math.round(v * 9 / 5 + 32); };
+      var feels = o.heatIndex.value !== null ? o.heatIndex.value : o.windChill.value !== null ? o.windChill.value : o.temperature.value;
+      $("temp").textContent = f(o.temperature.value) + "°";
+      if (o.textDescription) $("cond").textContent = o.textDescription;
+      var x = "Feels like " + f(feels) + "°";
+      if (o.relativeHumidity.value !== null) x += "\nHumidity " + Math.round(o.relativeHumidity.value) + "%";
+      if (o.windSpeed.value !== null) x += "\nWind " + Math.round(o.windSpeed.value * 0.6214) + " mph";
+      $("extra").textContent = x;
+    });
+  }).catch(function () {});
+
+  get(FORECAST + "/forecast").then(function (d) {
+    var p = d.properties.periods, n = 0;
+    $("days").textContent = "";
+    for (var i = 0; i < p.length && n < 6; i++) {
+      if (!p[i].isDaytime) continue;
+      var low = p[i + 1] ? "/" + p[i + 1].temperature + "°" : "";
+      $("days").appendChild(cell(fmt(p[i].startTime, { weekday: "short" }), icon(p[i].shortForecast, true), p[i].temperature + "°" + low, rainOf(p[i])));
+      n++;
+    }
+  }).catch(function () {});
+
+  $("radar").src = RADAR + "?t=" + Date.now();
+}
+
+function loadAlerts() {
+  get(ALERTS).then(function (d) {
+    var names = [];
+    d.features.forEach(function (f) { if (names.indexOf(f.properties.event) < 0) names.push(f.properties.event); });
+    $("alert").style.display = names.length ? "block" : "none";
+    $("alert").textContent = "⚠ " + names.slice(0, 3).join("  ·  ");
+  }).catch(function () {});
+}
+
+function loadNews() {
+  get(NEWS + "?t=" + Math.floor(Date.now() / (5 * MIN))).then(function (d) {
+    if (!d.items || !d.items.length) return;
+    var first = !stories.length;
+    stories = d.items; newsTime = new Date(d.updated).getTime();
+    if (at >= stories.length) at = 0;
+    if (first) show(0);
+    tick();
+  }).catch(function () {
+    if (!stories.length) $("head").textContent = "Headlines aren't available yet";
+  });
+}
+function show(i) {
+  if (!stories.length) return;
+  at = (i + stories.length) % stories.length;
+  var s = stories[at];
+  $("src").textContent = s.source + (s.time ? "  ·  " + fmt(s.time, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
+  $("head").textContent = s.title;
+  $("desc").textContent = s.text || "";
+  $("count").textContent = "Story " + (at + 1) + " of " + stories.length;
+  clearTimeout(timer);
+  timer = setTimeout(function () { show(at + 1); }, SECONDS_PER_STORY * 1000);
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.key === "ArrowRight") show(at + 1);
+  if (e.key === "ArrowLeft") show(at - 1);
+});
+function awake() { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); }
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) { awake(); loadWeather(); loadAlerts(); loadNews(); }
+});
+
+tick(); awake(); loadWeather(); loadAlerts(); loadNews();
+setInterval(tick, 5000);
+setInterval(loadAlerts, 2 * MIN);
+setInterval(loadWeather, 10 * MIN);
+setInterval(loadNews, 10 * MIN);
+</script>
+</body>
+</html>

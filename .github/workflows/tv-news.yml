@@ -32,8 +32,9 @@ jobs:
 
           # Add or remove news sources here
           FEEDS = [
-              ("KPRC 2 Houston", "https://www.click2houston.com/arc/outboundfeeds/rss/?outputType=xml"),
-              ("ABC13 Houston", "https://abc13.com/feed/"),
+              # Searches: press coverage from the last 3 days, one line per topic
+              ("AI: Claude", "https://news.google.com/rss/search?q=%28%22Claude%22+Anthropic%29+when%3A3d&hl=en-US&gl=US&ceid=US:en"),
+              ("AI: Agents", "https://news.google.com/rss/search?q=%22AI+agents%22+when%3A3d&hl=en-US&gl=US&ceid=US:en"),
               ("NPR", "https://feeds.npr.org/1001/rss.xml"),
               ("Bloomberg Markets", "https://feeds.bloomberg.com/markets/news.rss"),
               ("Bloomberg Technology", "https://feeds.bloomberg.com/technology/news.rss"),
@@ -62,8 +63,15 @@ jobs:
                           when = parsedate_to_datetime(it.findtext("pubDate")).isoformat()
                       except Exception:
                           when = None
-                      rows.append({"source": source, "title": title,
-                                   "text": clean(it.findtext("description"))[:260], "time": when})
+                      row = {"source": source, "title": title,
+                             "text": clean(it.findtext("description"))[:260], "time": when}
+                      if source.startswith("AI: "):
+                          # These titles end in " - Publisher", and the description only repeats them
+                          pub = clean(it.findtext("source"))
+                          if pub and title.endswith(" - " + pub):
+                              row["title"] = title[:-len(pub) - 3].strip()
+                          row.update(source=pub or source, text="", ai=True)
+                      rows.append(row)
                       if len(rows) == PER_FEED:
                           break
                   print(source, len(rows))

@@ -100,10 +100,15 @@ var RADAR    = "https://radar.weather.gov/ridge/standard/KHGX_loop.gif";
 var NEWS     = "https://raw.githubusercontent.com/michaelarauza/arauzatech/tv-news/news.json";
 // Read straight from the source every 10 minutes: name, address, how many stories
 var LIVE = [
-  ["ABC13 Houston", "https://abc13.com/feed/", 10],
   ["CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", 5],
   ["CNBC Technology", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910", 6]
 ];
+// To bring Houston news back, add this line to the list above:  ["ABC13 Houston", "https://abc13.com/feed/", 10],
+
+// Claude and AI agent news leads the headlines. These searches read Hacker News, where readers vote on tech stories.
+var HN = "https://hn.algolia.com/api/v1/search_by_date?tags=story&numericFilters=points%3E30&hitsPerPage=20&restrictSearchableAttributes=title&query=";
+var AI_SEARCHES = ["%22claude%22", "%22anthropic%22", "%22ai%20agents%22", "%22agentic%22"];
+var AI_TOPIC = /\b(Claude|Anthropic|AI agents?|agentic|coding agents?)\b/i;
 // Stock ticker: symbol, name shown. The three index numbers are FOREX.com's live prices,
 // which track each index closely but aren't the official figures. The company stocks are about 15 minutes behind.
 var STOCKS = [["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"],
@@ -269,8 +274,8 @@ function loadAlerts() {
   }).catch(function () {});
 }
 
-/* Headlines come from two places: the LIVE sources above, and news.json (KPRC 2, NPR,
-   Bloomberg, TechCrunch), which a GitHub job refreshes. If that job is late, LIVE stays current. */
+/* Headlines come from two places: the LIVE sources above, and news.json (AI news searches,
+   NPR, Bloomberg, TechCrunch), which a GitHub job refreshes. If that job is late, LIVE stays current. */
 var live = {}, saved = [], savedTime = 0;
 function plain(t) {
   return (new DOMParser().parseFromString(t || "", "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
@@ -289,37 +294,60 @@ function readLive(src) {
     if (out.length) live[src[0]] = { at: Date.now(), items: out };
   }).catch(function () {});
 }
+var hn = {}, hnTime = 0;
+function readHN(q) {
+  return get(HN + q).then(function (d) {
+    hn[q] = d.hits.map(function (h) { return { source: "Hacker News", title: plain(h.title), text: "", time: h.created_at, ai: true }; });
+    hnTime = Date.now();
+  }).catch(function () {});
+}
 function loadNews() {
   var b = get(NEWS + "?t=" + Math.floor(Date.now() / (5 * MIN))).then(function (d) {
     if (d.items && d.items.length) { saved = d.items; savedTime = new Date(d.updated).getTime(); }
   }).catch(function () {});
-  Promise.all(LIVE.map(readLive).concat([b])).then(mergeNews);
+  Promise.all(LIVE.map(readLive).concat(AI_SEARCHES.map(readHN), [b])).then(mergeNews);
 }
 function mergeNews() {
-  var now = Date.now(), lists = [], liveTime = 0, isLive = {};
-  function recent(s) { return !s.time || now - new Date(s.time) < 48 * 60 * MIN; }
+  var now = Date.now(), lists = [], liveTime = 0, isLive = {}, ai = [], seen = {};
+  function age(s) { return s.time ? now - new Date(s.time) : 0; }
+  function recent(s) { return age(s) < 48 * 60 * MIN; }
+  function isAI(s) { return (s.ai || AI_TOPIC.test(s.title)) && age(s) < 72 * 60 * MIN; }
+  function newest(a, b) { return age(a) - age(b); }
+  function take(l) {  // turn-taking between sources
+    var out = [];
+    for (var i = 0; i < 12; i++) l.forEach(function (x) { if (x[i]) out.push(x[i]); });
+    return out;
+  }
   LIVE.forEach(function (src) {
     var l = live[src[0]];
     if (!l || now - l.at > 60 * MIN) return;
     isLive[src[0]] = 1; liveTime = Math.max(liveTime, l.at);
-    lists.push(l.items.filter(function (s) { return recent(s) && !skip(s); }).slice(0, src[2]));
+    ai = ai.concat(l.items.filter(isAI));
+    lists.push(l.items.filter(function (s) { return recent(s) && !isAI(s) && !skip(s); }).slice(0, src[2]));
   });
-  // Leave out the saved headlines once they are over 6 hours old, if live ones are working.
+  if (now - hnTime < 60 * MIN) liveTime = Math.max(liveTime, hnTime);
+  ai = ai.concat(saved.filter(isAI));
+  // Leave out other saved headlines once they are over 6 hours old, if live ones are working.
   if (!liveTime || now - savedTime < 360 * MIN) {
     var by = {}, names = [];
     saved.forEach(function (s) {
-      if (isLive[s.source] || !recent(s) || skip(s)) return;
+      if (isLive[s.source] || !recent(s) || isAI(s) || s.ai || skip(s)) return;
       if (!by[s.source]) { by[s.source] = []; names.push(s.source); }
-      if (by[s.source].length < 5) by[s.source].push(s);
+      if (by[s.source].length < 4) by[s.source].push(s);
     });
     names.forEach(function (n) { lists.push(by[n]); });
   }
-  // Take turns between sources and drop repeats.
-  var out = [], seen = {};
-  for (var i = 0; i < 12; i++) lists.forEach(function (l) {
-    var s = l[i], k = s && s.title.toLowerCase();
-    if (s && !seen[k]) { seen[k] = 1; out.push(s); }
-  });
+  // AI stories: press and reader-voted ones take turns, newest first, then every other headline is AI.
+  var votes = [];
+  Object.keys(hn).forEach(function (q) { votes = votes.concat(hn[q].filter(isAI)); });
+  function clear(s) {
+    var k = s.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (seen[k] || skip(s)) return false;
+    return seen[k] = true;
+  }
+  ai = take([ai.sort(newest).filter(clear).slice(0, 12), votes.sort(newest).filter(clear).slice(0, 8)]);
+  var rest = take(lists).filter(clear), out = [];
+  for (var i = 0; i < Math.max(ai.length, rest.length); i++) { if (ai[i]) out.push(ai[i]); if (rest[i]) out.push(rest[i]); }
   if (!out.length) {
     if (liveTime || saved.length) { stories = []; clearTimeout(timer); $("src").textContent = $("desc").textContent = $("count").textContent = ""; $("head").textContent = "No headlines to show right now"; }
     else if (!stories.length) $("head").textContent = "Headlines aren't available yet";
@@ -360,7 +388,7 @@ function show(i) {
   if (!stories.length) return;
   at = (i + stories.length) % stories.length;
   var s = stories[at];
-  $("src").textContent = s.source + (s.time ? "  ·  " + fmt(s.time, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
+  $("src").textContent = (s.ai || AI_TOPIC.test(s.title) ? "AI  ·  " : "") + s.source + (s.time ? "  ·  " + fmt(s.time, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
   $("head").textContent = s.title;
   $("desc").textContent = s.text || "";
   $("count").textContent = "Story " + (at + 1) + " of " + stories.length;

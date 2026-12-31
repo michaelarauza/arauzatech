@@ -19,7 +19,7 @@
   #alert { display: none; margin-top: .8vw; padding: .8vw 1.2vw; border-radius: .5vw;
     background: #c22f24; font-size: 1.7vw; font-weight: 700; }
 
-  #weather { display: flex; margin-top: 1vw; height: 23vw; }
+  #weather { display: flex; margin-top: 1vw; height: 20.8vw; }
   #now { width: 25vw; flex: none; }
   #temp { font-size: 9.5vw; line-height: 1; font-weight: 700; letter-spacing: -.3vw; }
   #cond { font-size: 2.1vw; margin-top: .4vw; }
@@ -32,17 +32,27 @@
   #days .cell b { font-size: 1.65vw; white-space: nowrap; }
   .rain { color: #7cc4ec; min-height: 1.7vw; }
   #days { border-top: .12vw solid #2b4351; padding-top: 1vw; }
-  #radar { height: 23vw; width: 25.1vw; flex: none; border-radius: .6vw; background: #16303f; object-fit: cover; }
+  #radar { height: 20.8vw; width: 22.7vw; flex: none; border-radius: .6vw; background: #16303f; object-fit: cover; }
 
-  #news { flex: 1; min-height: 0; margin-top: 1.5vw; padding-top: 1.3vw; border-top: .25vw solid #f2b63c;
+  #news { flex: 1; min-height: 0; margin-top: 1.2vw; padding-top: 1vw; border-top: .25vw solid #f2b63c;
     display: flex; flex-direction: column; }
   #story { flex: 1; min-height: 0; overflow: hidden; }
+  #line { display: flex; justify-content: space-between; align-items: baseline; }
   #src { font-size: 1.5vw; color: #f2b63c; font-weight: 700; }
-  #head { font-size: 3vw; line-height: 1.2; font-weight: 700; margin-top: .3vw;
+  #head { font-size: 2.7vw; line-height: 1.2; font-weight: 700; margin-top: .3vw;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #desc { font-size: 1.6vw; line-height: 1.4; margin-top: .6vw; color: #cfdbe0;
+  #desc { font-size: 1.5vw; line-height: 1.35; margin-top: .6vw; color: #cfdbe0;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #foot { display: flex; justify-content: space-between; font-size: 1.25vw; padding-top: .6vw; }
+#count, #fresh { font-size: 1.2vw; }
+  .alerting #desc { display: none; }
+  #home { display: flex; flex: none; margin-top: .8vw; }
+  #home > div { background: #16303f; border-radius: .6vw; padding: .8vw 1.3vw 1vw; min-width: 0; display: none; }
+  #dinner { flex: 1; margin-right: 1.2vw; }
+  #wear { width: 30vw; flex: none; }
+  .label { font-size: 1.25vw; color: #a3b8c2; }
+  .big { font-size: 1.95vw; line-height: 1.25; font-weight: 700; }
+  .big span { font-size: 1.4vw; font-weight: 400; margin-left: .8vw; color: #cfdbe0; }
+  .small { font-size: 1.35vw; line-height: 1.35; color: #cfdbe0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -60,8 +70,12 @@
   </div>
 
   <div id="news">
-    <div id="story"><div id="src"></div><div id="head">Loading headlines</div><div id="desc"></div></div>
-    <div id="foot" class="muted"><span id="count"></span><span id="fresh"></span></div>
+    <div id="story"><div id="line"><div id="src"></div><div class="muted"><span id="count"></span><span id="fresh"></span></div></div><div id="head">Loading headlines</div><div id="desc"></div></div>
+  </div>
+
+  <div id="home">
+    <div id="dinner"><div class="label" id="dlabel"></div><div class="big" id="dname"></div><div class="small" id="dneed"></div></div>
+    <div id="wear"><div class="label" id="wlabel"></div><div class="big" id="wmain"></div><div class="small" id="wmore"></div></div>
   </div>
 
 <script>
@@ -109,7 +123,7 @@ function tick() {
   var n = Date.now();
   $("clock").textContent = fmt(n, { hour: "numeric", minute: "2-digit" });
   $("date").textContent = "Houston  ·  " + fmt(n, { weekday: "long", month: "long", day: "numeric" });
-  $("fresh").textContent = "Weather " + ago(wxTime) + "  ·  News " + ago(newsTime);
+  $("fresh").textContent = "  ·  Weather " + ago(wxTime) + "  ·  News " + ago(newsTime);
 }
 function ago(t) {
   if (!t) return "not loaded yet";
@@ -128,6 +142,7 @@ function loadWeather() {
     $("hours").textContent = "";
     for (var i = 1; i <= 11 && p[i]; i += 2)
       $("hours").appendChild(cell(fmt(p[i].startTime, { hour: "numeric" }), icon(p[i].shortForecast, p[i].isDaytime), p[i].temperature + "°", rainOf(p[i])));
+    wear(p);
     wxTime = Date.now(); tick();
     return get(STATION).then(function (o) {
       o = o.properties;
@@ -157,11 +172,59 @@ function loadWeather() {
   $("radar").src = RADAR + "?t=" + Date.now();
 }
 
+/* What to wear: today until 6 PM, then tomorrow. */
+function houstonHour(d) { return +new Date(d).toLocaleString("en-US", { timeZone: TZ, hour: "numeric", hour12: false }) % 24; }
+function houstonDay(d) { return new Date(d).toLocaleDateString("en-CA", { timeZone: TZ }); }
+function wear(p) {
+  var now = Date.now(), next = houstonHour(now) >= 18, hr = houstonHour(now);
+  // Tomorrow's date, found from the forecast itself so clock changes don't matter.
+  var today = houstonDay(now), day = today;
+  if (next) for (var i = 0; i < p.length; i++) if (houstonDay(p[i].startTime) > today) { day = houstonDay(p[i].startTime); break; }
+  var hours = p.filter(function (x) { var h = houstonHour(x.startTime); return houstonDay(x.startTime) === day && h >= 7 && h < 20; });
+  if (!hours.length) return;
+  var early = hours.slice(0, 3).map(function (x) { return x.temperature; });
+  var low = Math.min.apply(null, early), high = Math.max.apply(null, hours.map(function (x) { return x.temperature; }));
+  var rain = Math.max.apply(null, hours.map(rainOf)), storm = hours.some(function (x) { return /thunder/i.test(x.shortForecast) && rainOf(x) >= 40; });
+  $("wlabel").textContent = "What to wear " + (next ? "tomorrow" : "today");
+  $("wmain").textContent = low < 40 ? "Heavy coat, hat and gloves" : low < 50 ? "Warm coat" : low < 62 ? (high >= 70 ? "Jacket over short sleeves" : "Jacket") :
+    low < 70 ? "Long sleeves" : high < 88 ? "Short sleeves" : "Shorts and short sleeves";
+  $("wmore").textContent = low + "° " + (next || hr < 9 ? "in the morning" : "now") + (high - low >= 3 ? ", up to " + high + "°" : "") +
+    (storm ? "  ·  Storms, bring a raincoat" : rain >= 40 ? "  ·  Rain, bring a raincoat" : "");
+  $("wear").style.display = "block";
+}
+
+/* Dinner: a different meal each day, priced from the recipes page's price file.
+   After 9 PM it shows tomorrow's. Up and Down on the remote pick another meal. */
+var menu = null, shift = 0, shiftDay = "";
+function loadMeals() {
+  Promise.all([get("meals.json"), get("/recipes/prices.json").catch(function () { return null; })]).then(function (d) {
+    var store = d[1] && d[1].stores && d[1].stores["Store 1"] || {};
+    Object.keys(d[0].packs).forEach(function (k) { if (store[k] > 0 && store[k] < 500) d[0].packs[k][1] = store[k]; });
+    menu = d[0]; dinner();
+  }).catch(function () {});
+}
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+function dinner() {
+  if (!menu) return;
+  var next = houstonHour(Date.now()) >= 21, dayNo = Math.round(Date.parse(houstonDay(Date.now())) / 864e5) + (next ? 1 : 0);
+  if (shiftDay !== dayNo) { shiftDay = dayNo; shift = 0; }
+  var n = menu.meals.length, step = 37; while (gcd(step, n) > 1) step++;
+  var m = menu.meals[(((dayNo * step + shift) % n) + n) % n];
+  var total = m.cost.reduce(function (a, c) { var k = menu.packs[c[1]]; return a + (k ? c[0] * k[1] / k[0] : c[2]); }, 0);
+  $("dlabel").textContent = next ? "Tomorrow's dinner" : "Tonight's dinner";
+  $("dname").textContent = m.name;
+  var x = document.createElement("span"); x.textContent = "$" + (total / 4).toFixed(2) + " a serving  ·  " + m.time + " min";
+  $("dname").appendChild(x);
+  $("dneed").textContent = "Needs " + m.need.join(", ");
+  $("dinner").style.display = "block";
+}
+
 function loadAlerts() {
   get(ALERTS).then(function (d) {
     var names = [];
     d.features.forEach(function (f) { if (names.indexOf(f.properties.event) < 0) names.push(f.properties.event); });
     $("alert").style.display = names.length ? "block" : "none";
+    document.body.className = names.length ? "alerting" : "";
     $("alert").textContent = "⚠ " + names.slice(0, 3).join("  ·  ");
   }).catch(function () {});
 }
@@ -237,14 +300,18 @@ function show(i) {
 document.addEventListener("keydown", function (e) {
   if (e.key === "ArrowRight") show(at + 1);
   if (e.key === "ArrowLeft") show(at - 1);
+  if (e.key === "ArrowDown") { shift++; dinner(); }
+  if (e.key === "ArrowUp") { shift--; dinner(); }
 });
 function awake() { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); }
 document.addEventListener("visibilitychange", function () {
   if (!document.hidden) { awake(); loadWeather(); loadAlerts(); loadNews(); }
 });
 
-tick(); awake(); loadWeather(); loadAlerts(); loadNews();
+tick(); awake(); loadMeals(); loadWeather(); loadAlerts(); loadNews();
 setInterval(tick, 5000);
+setInterval(dinner, MIN);
+setInterval(loadMeals, 360 * MIN);
 setInterval(loadAlerts, 2 * MIN);
 setInterval(loadWeather, 10 * MIN);
 setInterval(loadNews, 10 * MIN);

@@ -35,6 +35,12 @@ jobs:
               ("KPRC 2 Houston", "https://www.click2houston.com/arc/outboundfeeds/rss/?outputType=xml"),
               ("ABC13 Houston", "https://abc13.com/feed/"),
               ("NPR", "https://feeds.npr.org/1001/rss.xml"),
+              ("Bloomberg Markets", "https://feeds.bloomberg.com/markets/news.rss"),
+              ("Bloomberg Technology", "https://feeds.bloomberg.com/technology/news.rss"),
+              ("CNBC Markets", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"),
+              ("TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/"),
+              ("The Verge AI", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
+              ("Ars Technica AI", "https://arstechnica.com/ai/feed/"),
           ]
           PER_FEED = 8
 

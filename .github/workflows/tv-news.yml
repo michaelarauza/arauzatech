@@ -39,7 +39,7 @@ jobs:
               ("Bloomberg Technology", "https://feeds.bloomberg.com/technology/news.rss"),
               ("TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/"),
           ]
-          PER_FEED = 8
+          PER_FEED = 20
 
           def clean(s):
               s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))

@@ -97,20 +97,30 @@ var LIVE = [
 ];
 // Stock ticker: symbol, name shown. The three index numbers are FOREX.com's live prices,
 // which track each index closely but aren't the official figures. The company stocks are about 15 minutes behind.
-// After Nike, Nvidia and the other picks: the 40 largest US companies by market value, Dec 30, 2026.
-var STOCKS = [
-  ["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["NASDAQ:AAPL", "Apple"], ["NYSE:NKE", "Nike"],
-  ["NASDAQ:NVDA", "Nvidia"], ["NASDAQ:TSLA", "Tesla"], ["NASDAQ:MSFT", "Microsoft"], ["NASDAQ:GOOGL", "Google"], ["NASDAQ:AMZN", "Amazon"],
-  ["NASDAQ:SPCX", "SpaceX"], ["NASDAQ:ANT", "Anthropic"], ["NASDAQ:AVGO", "Broadcom"], ["NASDAQ:META", "Meta"], ["NYSE:BRK.B", "Berkshire"],
-  ["NYSE:LLY", "Eli Lilly"], ["NASDAQ:WMT", "Walmart"], ["NYSE:V", "Visa"], ["NYSE:JPM", "JPMorgan"], ["NASDAQ:MU", "Micron"],
-  ["NASDAQ:AMD", "AMD"], ["NYSE:XOM", "Exxon"], ["NYSE:JNJ", "Johnson & Johnson"], ["NYSE:MA", "Mastercard"], ["NASDAQ:CSCO", "Cisco"],
-  ["NYSE:ABBV", "AbbVie"], ["NASDAQ:PLTR", "Palantir"], ["NASDAQ:COST", "Costco"], ["NASDAQ:PANW", "Palo Alto"], ["NYSE:CVX", "Chevron"],
-  ["NYSE:KO", "Coca-Cola"], ["NYSE:PG", "P&G"], ["NYSE:GE", "GE Aerospace"], ["NYSE:ORCL", "Oracle"], ["NYSE:MRK", "Merck"],
-  ["NYSE:HD", "Home Depot"], ["NYSE:BAC", "Bank of America"], ["NYSE:UNH", "UnitedHealth"], ["NASDAQ:INTC", "Intel"], ["NYSE:ANET", "Arista"],
-  ["NYSE:PM", "Philip Morris"], ["NYSE:RTX", "RTX"], ["NASDAQ:CRWD", "CrowdStrike"], ["NYSE:IBM", "IBM"]
-];
+var STOCKS = [["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"],
+  ["NASDAQ:AAPL", "Apple"], ["NYSE:NKE", "Nike"], ["NASDAQ:NVDA", "Nvidia"], ["NASDAQ:TSLA", "Tesla"],
+  ["NASDAQ:COST", "Costco"], ["NASDAQ:WMT", "Walmart"], ["NYSE:HD", "Home Depot"], ["NYSE:DIS", "Disney"], ["NASDAQ:NFLX", "Netflix"]];
 // Mike's own meal: heading, food, note. Leave the food empty ("") to hide the box.
-var MIKE = ["Mike's lunch and dinner", "Boiled eggs", "Boil 10 to 12 min, then chill"];
+var MIKE = ["Just for Mike  ·  lunch, dinner", "Boiled eggs", "Boil 10 to 12 min, then chill"];
+// Leave out sad, violent and crime stories. Change to false to show everything.
+var SKIP_SAD_NEWS = true;
+var SAD = new RegExp("\\b(" + [
+  "kill(s|ed|er|ers|ing|ings)?", "dead", "deadly", "deaths?", "die[sd]?", "dying", "fatal(ly|ity|ities)?", "slain", "murder\\w*", "homicides?", "manslaughter",
+  "bod(y|ies) (was |were )?(found|recovered|discovered)", "remains (found|identified)", "funerals?", "mourn\\w*", "grie(f|ving|ve|ves)", "obituar\\w*", "autops\\w*", "victims?",
+  "shoot(ing|ings|er|ers|out)", "gunm[ae]n", "gunfire", "gunshots?", "shot (at|by|in|and|to|dead|while|during|after|outside|multiple)", "stray bullet", "opened fire", "armed", "weapons?", "stab(s|bed|bing|bings)?",
+  "rap(e|ed|es|ist)", "sex(ual|ually)?( \\w+)? (assault\\w*|abuse\\w*|misconduct|harass\\w*|crimes?|offend\\w*)", "assault(s|ed|ing)?", "abus(e|ed|er|ing|ive)", "molest\\w*", "porn\\w*", "traffick\\w*",
+  "kidnap\\w*", "abduct\\w*", "hostages?", "missing (child|girl|boy|teen|woman|man|person)", "suicid\\w*", "overdos\\w*", "drown\\w*", "strangl\\w*", "tortur\\w*", "behead\\w*", "execut(ed|ion|ions)",
+  "wars?", "warfare", "airstrikes?", "air strikes?", "strikes? (on|against|in)", "missiles?", "bomb\\w*", "explosions?", "terror\\w*", "massacres?", "genocide", "invasion", "troops", "casualt\\w*", "attack(s|ed|er|ers)?",
+  "injur\\w*", "wounded", "critical condition", "hospitalized", "crash(es|ed)?", "collid\\w*", "collision", "hit-and-run", "collapsed?", "cancer",
+  "arrest(s|ed)?", "charged with", "sentenced", "convict\\w*", "prison", "jail(ed)?", "robb(ed|er|ers|ery|eries)", "carjack\\w*", "burglar\\w*", "inmates?", "suspects?", "crimes?", "criminal(ly|s)?"
+].join("|") + ")\\b", "i");
+// Everyday money and sports phrases that only sound bad
+var NOT_SAD = /\b(trade|price|bidding|console|streaming|star) wars?\b|\b(market|stock|stocks|crypto|bitcoin|price|prices|website|app|server)s? crash(es|ed)?\b|\bheart attack prevention\b|\bkiller (app|deal|feature)s?\b|\bdead(line| heat)\b|\bprice collapse\b/gi;
+// Leave out sports stories too
+var SKIP_SPORTS = true;
+var SPORTS = /\b(NFL|NBA|WNBA|MLB|NHL|NCAA|MLS|UFC|FIFA|PGA|NASCAR|QBs?|quarterbacks?|touchdowns?|playoffs?|Super Bowl|(Music City|Cotton|Sugar|Orange|Peach|Fiesta|Alamo|Texas) Bowl|head coach|linebackers?|point guard|free agen(t|cy)|Astros|Premier League|Pro Picks)\b/;
+function skip(s) { return sad(s) || (SKIP_SPORTS && SPORTS.test(s.title + " " + (s.text || ""))); }
+function sad(s) { return SKIP_SAD_NEWS && SAD.test((s.title + " " + (s.text || "")).replace(NOT_SAD, " ")); }
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 
@@ -285,13 +295,13 @@ function mergeNews() {
     var l = live[src[0]];
     if (!l || now - l.at > 60 * MIN) return;
     isLive[src[0]] = 1; liveTime = Math.max(liveTime, l.at);
-    lists.push(l.items.filter(recent).slice(0, src[2]));
+    lists.push(l.items.filter(function (s) { return recent(s) && !skip(s); }).slice(0, src[2]));
   });
   // Leave out the saved headlines once they are over 6 hours old, if live ones are working.
   if (!liveTime || now - savedTime < 360 * MIN) {
     var by = {}, names = [];
     saved.forEach(function (s) {
-      if (isLive[s.source] || !recent(s)) return;
+      if (isLive[s.source] || !recent(s) || skip(s)) return;
       if (!by[s.source]) { by[s.source] = []; names.push(s.source); }
       if (by[s.source].length < 5) by[s.source].push(s);
     });
@@ -304,7 +314,8 @@ function mergeNews() {
     if (s && !seen[k]) { seen[k] = 1; out.push(s); }
   });
   if (!out.length) {
-    if (!stories.length) $("head").textContent = "Headlines aren't available yet";
+    if (liveTime || saved.length) { stories = []; clearTimeout(timer); $("src").textContent = $("desc").textContent = $("count").textContent = ""; $("head").textContent = "No headlines to show right now"; }
+    else if (!stories.length) $("head").textContent = "Headlines aren't available yet";
     return;
   }
   var fresh = !stories.length;

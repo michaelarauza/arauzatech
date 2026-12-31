@@ -94,9 +94,9 @@ var LIVE = [
   ["CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", 5],
   ["CNBC Technology", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910", 6]
 ];
-// Stock ticker: symbol, name shown
-var STOCKS = [["AMEX:SPY", "S&P 500 (SPY)"], ["NASDAQ:QQQ", "Nasdaq (QQQ)"], ["AMEX:DIA", "Dow (DIA)"], ["NASDAQ:NVDA", "Nvidia"],
-  ["NASDAQ:MSFT", "Microsoft"], ["NASDAQ:GOOGL", "Google"], ["NASDAQ:AAPL", "Apple"], ["NASDAQ:AMZN", "Amazon"], ["NASDAQ:TSLA", "Tesla"]];
+// Stock ticker: symbol, name shown. The three index numbers are FOREX.com's live prices,
+// which track each index closely but aren't the official figures. Apple is about 15 minutes behind.
+var STOCKS = [["FOREXCOM:DJI", "Dow Jones"], ["FOREXCOM:SPXUSD", "S&P 500"], ["FOREXCOM:NSXUSD", "Nasdaq 100"], ["NASDAQ:AAPL", "Apple"]];
 var SECONDS_PER_STORY = 12;
 /* --------------------------------- */
 
@@ -301,7 +301,7 @@ function mergeNews() {
   if (fresh) show(0);
   tick();
 }
-/* Stock ticker from TradingView (prices are about 15 minutes behind). */
+/* Stock ticker from TradingView. */
 function ticker() {
   var f = document.createElement("iframe"), z = innerWidth / 960;
   f.setAttribute("sandbox", "allow-scripts allow-same-origin");
